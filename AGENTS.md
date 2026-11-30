@@ -57,7 +57,12 @@ Communication flow: `React Component → store/service → src/backend wrapper �
 - **BRP 模组（`category: "mod"`）**：一个包里可以同时带 `.bmod`（老 BML）与 `.bmodp`（BML+）两份产物 —— 两种加载器各自只认自己的扩展名（BML+ 的 `ExploreMods` 只挑 `.zip`/`.bmodp`，老 BML 只挑 `.bmod`），对方的文件放着无害。安装时按实例**启用中**的加载器（`BuildingBlocks/BMLPlus.dll` / `BML.dll`，`.disable` 不算数）只装匹配的那一份；包里没匹配的就把现有的装上并置 `modVariantMismatch`（前端提示用户）；没有加载器时两份都装。目标目录与老类别一致：`ModLoader/Mods/`。`bmod`/`bmodp` 类别保留兼容。下载站侧规则见 `ballance-resource-hub/docs/mod-category.md`。
 - Serde structs must use `#[serde(rename_all = "camelCase")]` so Rust snake_case maps to the TS frontend.
 - **Commands without `async` run on the main thread** (the window / WebView event loop). Anything that waits — spawning a process and reading its output, sleeping, polling for a window — must be `#[command(async)]` (or `async fn`), otherwise the whole UI freezes while it runs. The TAS editor used to poll `check(pid)` every 400ms, which spawned `tasklist` (~330ms) on the main thread and made the editor stutter during playback. Prefer native Win32 calls (`OpenProcess`, Toolhelp snapshots) over spawning `tasklist`.
-- `tauri.conf.json` (not `package.json`) holds the **app version** for releases/updater; `package.json` version (`0.1.0`) is not the shipped version. 发版流程：改这里的 `version` → 写 `release-notes/<版本>.md`（CI 缺了直接拒发）→ `chore: bump x.y.z` 提交并 push 到 `release` 分支。
+- `tauri.conf.json` 是**版本的唯一真源**（`package.json` 的 `version` 不参与发版，所以曾长期停在 0.1.0）。
+  `tauri.macos.conf.json` / `tauri.lite.conf.json` **故意不写 `version`** —— 配置是叠加的，不写就继承主配置，
+  所以标准版 / macOS / lite 三个产物天生同版本（NSIS 包名、`latest.json` 都跟它走）。
+  发版流程：改这里的 `version` → `pnpm version:sync`（把 `package.json` 对齐；CI 里 `pnpm version:check`
+  不一致直接拒发，release / build-macos / lite 三个 job 都会跑）→ 写 `release-notes/<版本>.md`
+  （CI 缺了直接拒发）→ `chore: bump x.y.z` 提交并 push 到 `release` 分支。
 
 ### C++ module (`src-bmodp/`)
 
@@ -96,6 +101,46 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
   `Bin/Player.exe`，前端再把它设为当前实例、按勾选装补丁。
 - 开发构建没跑过 `pnpm fetch:game` 时，Rust 会报「启动器里没有内置的原版游戏包」；
   `cargo test` 里依赖内置包的测试会跳过并打印提示。
+
+## 纯启动器 lite 构建（不带原版游戏包）
+
+同一份代码、两套产物：标准版内嵌原版游戏包，lite 版只当启动器。**不做编译期 feature、不删功能代码**
+—— 标准版还要装游戏，删了就得维护两套前端。
+
+- **产物**：`pnpm tauri:lite`（= `tauri build --config src-tauri/tauri.lite.conf.json`，另有
+  `pnpm tauri:dev:lite`）。lite 配置只覆盖四处：`productName: "Rockoon Lite"`、
+  `identifier: com.ghomist.rockoon.lite`、`bundle.resources` **显式列出**
+  `resources/builtin-mods/**/*` + `resources/vanilla/**/*`（写成 `resources/**/*` 会把 65MB 游戏包带进去）、
+  `plugins.updater.endpoints: []` + `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成
+  `pnpm build`（不跑 `fetch:game`）。实测 debug 版 NSIS 安装包 8.06MB（标准版是 70MB+）。
+- **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置包**在不在**
+  （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`selfUpdate` 看 `plugins.updater.endpoints` 是不是空数组。
+  前端读进 `src/stores/capabilities.ts`（`initStores` 里在 `booted` 之前先问完，免得闪一下用不了的按钮）。
+- **新增靠内置包 / 自更新的入口，必须用这两个标志包住**（现在的清单）：`views/Start.tsx` 与
+  `views/Settings.tsx`（安装原版游戏）、`views/Onboarding.tsx`（首次引导里的「下载原版游戏」）、
+  `views/Patches.tsx`（原版素材卡片 + `checkVanilla`）、`services/launcher.ts` 的 `passVanillaCheck`
+  （lite 直接放行）、`main.tsx` 的自动检查更新与设置页「检查更新」。漏一个，lite 用户就会点到一个必然失败的按钮。
+- **两个产物可以共存在一台机器上**（identifier 不同 → 各自的配置 / 日志目录，productName 不同 →
+  各自的安装目录），但「当前实例」也是各自记的。lite 不参与自更新：`latest.json` 里没有它的条目，
+  走了只会把人换成标准版。
+- **发布**：`.github/workflows/release.yml` 的 `publish-lite` job（`needs: publish-windows`，
+  等 release 建好再 `gh release upload` 那个 NSIS 安装包）；它不签更新包，所以不需要签名密钥。
+  下载站那边要单独加条目（不在本仓库）。
+- **版本号跟标准版一致**：`tauri.lite.conf.json` **不写 `version`**（叠加配置，不写就继承
+  `tauri.conf.json`），所以同一个 tag 下两个安装包同名不同版本号——`rockoon_<版本>_x64-setup.exe`
+  与 `Rockoon Lite_<版本>_x64-setup.exe`。改版本只改主配置那一处，再 `pnpm version:sync` 对齐
+  `package.json`（`pnpm version:check` 不一致时三个 job 都直接拒发）。
+
+## 实例选择（记住的路径 → 启动器所在文件夹）
+
+`initStores()`（`src/stores/index.ts`）的顺序：先 `loadInstance(pref.instancePath)`，没记住或已失效
+就 `adoptAdjacentInstance()`（`stores/app.ts`）→ `instanceBackend.getAdjacentInstance()`（`src/backend/instance.ts`）
+→ Rust `app_dir`（Windows = exe 目录，macOS 上溯到放 `.app` 的目录）→ `getInstanceData()` 按 checklists 判断。
+命中就当成当前实例并写回 `pref.instancePath`。
+
+- 这是给「绿色版」准备的：把 `Rockoon.exe` 丢进游戏目录，一进启动器就直接认到那份游戏，不用先手动选目录。
+- 判断标准与手动选目录**完全一样**（同一个 `getInstanceData` 的 checklists），不是游戏目录就静默返回
+  null、什么都不改。
 
 ## Patches (download-site patches)
 

@@ -24,6 +24,7 @@ import {
 } from "@/services/launcher";
 import { formatPlaytime, formatRelativeTime, formatTime } from "@/utils/format";
 import { changeInstanceFolder, useVanillaInstall } from "@/services/game";
+import { useCapabilitiesStore } from "@/stores/capabilities";
 import PatchOptionsDialog from "@/components/PatchOptionsDialog";
 import { useT } from "@/i18n";
 import { confirmTasAutoplayOff } from "@/services/tasGuard";
@@ -82,6 +83,8 @@ export default function Start() {
   const { start: installGame, optionsDialog: gameOptions } =
     useVanillaInstall();
   const session = useSessionSeconds();
+  /** lite 版没内置原版游戏包，这里就没有「安装原版游戏」这个入口 */
+  const bundledGame = useCapabilitiesStore(s => s.bundledGame);
 
   const [mapCount, setMapCount] = useState<number>();
   const [modCount, setModCount] = useState<number>();
@@ -221,16 +224,18 @@ export default function Start() {
                 <FolderOpen />
                 {t("common.action.openFolder")}
               </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="shrink-0 text-muted-foreground"
-                title={t("settings.instance.installGameTip")}
-                onClick={installGame}
-              >
-                <Download />
-                {t("settings.instance.installGame")}
-              </Button>
+              {bundledGame && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="shrink-0 text-muted-foreground"
+                  title={t("settings.instance.installGameTip")}
+                  onClick={installGame}
+                >
+                  <Download />
+                  {t("settings.instance.installGame")}
+                </Button>
+              )}
             </div>
           </div>
 

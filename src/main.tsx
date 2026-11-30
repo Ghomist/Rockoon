@@ -7,6 +7,7 @@ import GlobalDialogHost from "@/components/GlobalDialogHost";
 import { Toaster } from "@/components/ui/sonner";
 import { initStores, initTasWindowStores } from "@/stores";
 import { usePrefStore } from "@/stores/pref";
+import { useCapabilitiesStore } from "@/stores/capabilities";
 import { switchLanguage, useI18nStore } from "@/i18n";
 import { checkForUpdate } from "@/services/updater";
 import { registerLoggers } from "@/utils/logger";
@@ -71,8 +72,15 @@ if (!isTasWindow) {
     });
   }
 
-  // Background update check.（上游只发布 Windows 版：macOS 移植版没有更新源，不自动检查）
-  if (!isMac) setTimeout(() => void checkForUpdate({ silent: true }), 3000);
+  // Background update check.（上游只发布 Windows 版：macOS 移植版没有更新源，不自动检查；
+  // lite 版也没有更新源 —— 它在 initStores 里异步问后端，所以延迟到点上再判一次）
+  if (!isMac) {
+    setTimeout(() => {
+      if (useCapabilitiesStore.getState().selfUpdate) {
+        void checkForUpdate({ silent: true });
+      }
+    }, 3000);
+  }
 }
 
 console.info("Rockoon UI initialized");

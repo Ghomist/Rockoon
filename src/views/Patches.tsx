@@ -19,6 +19,7 @@ import {
   type PatchInstallTarget
 } from "@/services/patches";
 import { useWaitForSelectedInstance } from "@/utils/ui/waitForInstance";
+import { useCapabilitiesStore } from "@/stores/capabilities";
 import { message } from "@/utils/ui/feedback";
 import { formatFileSize } from "@/utils/format";
 import ListViewPage from "@/views/components/ListViewPage";
@@ -74,6 +75,8 @@ export default function Patches() {
   const [vanilla, setVanilla] = useState<VanillaFileState[] | null>(null);
   const [vanillaBusy, setVanillaBusy] = useState(false);
   const [vanillaConfirm, setVanillaConfirm] = useState(false);
+  // lite 版没内置原版游戏包：原版素材校验 / 一键恢复都靠那个包解压，入口直接藏起来
+  const bundledGame = useCapabilitiesStore(s => s.bundledGame);
 
   const refresh = useCallback(async (instancePath: string) => {
     try {
@@ -104,7 +107,7 @@ export default function Patches() {
 
   const instance = useWaitForSelectedInstance(data => {
     void refresh(data.path);
-    void checkVanilla(data.path);
+    if (bundledGame) void checkVanilla(data.path);
   });
 
   /** 用启动器内置的原版包把这些 nmo 换回去 */
@@ -293,7 +296,7 @@ export default function Patches() {
 
       {/* 原版素材：被换过的 3D Entities 文件可以一键恢复。
           不依赖下载站 —— 补丁清单拉失败（offline / 域名被拦）时这个卡片照样能用 */}
-      {!loading && instance && (
+      {bundledGame && !loading && instance && (
         <div className="flex flex-col gap-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium">{t("vanilla.title")}</span>

@@ -14,6 +14,11 @@ interface AppState {
   markBooted: () => void;
   loadInstance: (path: string) => Promise<boolean>;
   /**
+   * 没有（有效的）已选实例时，看看启动器自己所在的文件夹是不是一个 Ballance 安装。
+   * 命中就把它当成当前实例并记进 pref —— 绿色版（游戏和启动器摆同层）一进启动器就能直接用。
+   */
+  adoptAdjacentInstance: () => Promise<boolean>;
+  /**
    * 把这次游戏已经过去的时长计入 playtime。`minSeconds`：攒够这么多秒才记
    * （轮询时传 30：playtime 在 pref 里，每记一次就整份写一次 localStorage）。
    */
@@ -39,6 +44,15 @@ export const useAppStore = create<AppState>()(
         return true;
       }
       return false;
+    },
+
+    async adoptAdjacentInstance() {
+      const found = await instanceBackend.getAdjacentInstance();
+      if (!found) return false;
+      set({ selectedInstanceData: found });
+      instanceBackend.installRockoonMod(found);
+      usePrefStore.setState({ instancePath: found.path });
+      return true;
     },
 
     markBooted() {

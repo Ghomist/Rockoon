@@ -144,7 +144,25 @@ async function installRockoonMod(instance: InstanceData) {
   await backend.installRockoonMod(modPath);
 }
 
+/**
+ * 启动器自己所在的文件夹是不是一个 Ballance 安装（绿色版：游戏和启动器摆在一起）。
+ * 不是游戏目录、或者拿不到启动器路径，都返回 null —— 不改任何东西。
+ */
+async function getAdjacentInstance(): Promise<InstanceData | null> {
+  try {
+    const dir = await backend.appDir();
+    return await getInstanceData(dir);
+  } catch (e) {
+    console.warn(
+      "Probing the launcher folder for a Ballance install failed:",
+      e
+    );
+    return null;
+  }
+}
+
 export const instanceBackend = {
   getInstanceData,
+  getAdjacentInstance,
   installRockoonMod
 };

@@ -6,6 +6,7 @@ import { join } from "@tauri-apps/api/path";
 import { useAppStore } from "./app";
 import { PREF_STORE_KEY, usePrefStore } from "./pref";
 import { useProfilesStore } from "./profiles";
+import { useCapabilitiesStore } from "./capabilities";
 import { initDownloadProxy } from "@/services/network";
 
 // ── 选项写回 Database.tdb ───────────────────────────────────
@@ -66,20 +67,29 @@ export const initStores = async (): Promise<void> => {
     // 1b. 下载代理：Rust 那边只存内存，启动时推一次，之后跟着 pref 变。
     initDownloadProxy();
 
-    // 2. Load single instance + profiles.
+    // 2. 先问后端这份产物带没带内置游戏包（lite 版没有）—— 它决定几个入口显不显示，
+    //    要赶在 booted 之前问完，否则会先闪一下用不了的按钮。
+    await useCapabilitiesStore.getState().load();
+
+    // 3. Load single instance + profiles。
+    //    - 记住的实例还在：直接用；
+    //    - 没有记住 / 已经不在了：看启动器自己所在的文件夹（绿色版：游戏和启动器摆同层）——
+    //      这样把启动器丢进游戏目录的用户一进来就直接识别到，不用先手动选一遍。
+    let loaded = false;
     if (prefStore.instancePath) {
-      const ok = await useAppStore
+      loaded = await useAppStore
         .getState()
         .loadInstance(prefStore.instancePath);
-      if (ok) {
-        await useProfilesStore.getState().load();
-      }
+    }
+    if (!loaded) loaded = await useAppStore.getState().adoptAdjacentInstance();
+    if (loaded) {
+      await useProfilesStore.getState().load();
     }
 
-    // 3. Sync initial language + follow changes.
+    // 4. Sync initial language + follow changes.
     syncLanguage();
 
-    // 4. selectedInstanceData.options changes → write back to Database.tdb.
+    // 5. selectedInstanceData.options changes → write back to Database.tdb.
     //    applyState produces a new options object, so reference equality is enough.
     useAppStore.subscribe(
       s => s.selectedInstanceData?.options,

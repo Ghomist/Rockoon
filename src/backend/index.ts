@@ -54,6 +54,14 @@ export type VanillaRestoreResult = {
   skipped: number;
 };
 
+/** 这份产物带了什么内置资源（lite 构建没有内置的原版游戏包，见 tauri.lite.conf.json） */
+export type Capabilities = {
+  /** 有没有内置的原版游戏包：离线安装原版游戏、一键恢复原版素材都靠它 */
+  bundledGame: boolean;
+  /** 能不能自更新：lite 版没有更新源，不自动查也不显示「检查更新」 */
+  selfUpdate: boolean;
+};
+
 const common = {
   log: (level: LogLevel, msg: string) => invoke("log", { level, msg }),
   hideWindow: () => invoke("hide_window"),
@@ -64,7 +72,14 @@ const common = {
   restartApp: () => invoke("restart_app"),
   /** 读剪贴板里 BVM 交过来的地图码，SHA-256 前 16 位要等于 hash，否则返回 null */
   readClipboardMap: (hash: string) =>
-    invoke<string | null>("read_clipboard_map", { hash })
+    invoke<string | null>("read_clipboard_map", { hash }),
+  /**
+   * 启动器自己所在的文件夹（Windows 上是 exe 目录，macOS 上是 .app 所在目录）。
+   * 用来自动认出「绿色版」：游戏和启动器放同一层时一进启动器就直接用它。
+   */
+  appDir: () => invoke<string>("app_dir"),
+  /** 这份产物带没带内置的原版游戏包（决定「安装游戏 / 恢复原版素材」入口显不显示） */
+  capabilities: () => invoke<Capabilities>("capabilities")
 };
 
 const ballance = {

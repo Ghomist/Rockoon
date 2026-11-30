@@ -18,6 +18,7 @@ import PatchOptionsDialog from "@/components/PatchOptionsDialog";
 import ProxyDialog from "@/components/ProxyDialog";
 import { HUB_ORIGINS } from "@/services/hub";
 import { changeInstanceFolder, useVanillaInstall } from "@/services/game";
+import { useCapabilitiesStore } from "@/stores/capabilities";
 import { useT } from "@/i18n";
 import { dialog, message } from "@/utils/ui/feedback";
 import storage from "@/utils/storage";
@@ -105,27 +106,41 @@ export default function Settings() {
   const { start: installGame, optionsDialog: gameOptions } =
     useVanillaInstall();
 
+  /** lite 版没内置原版游戏包，就没有「安装新游戏」这一项 */
+  const bundledGame = useCapabilitiesStore(s => s.bundledGame);
+  /** lite 版没有更新源，也不提供「检查更新」 */
+  const selfUpdate = useCapabilitiesStore(s => s.selfUpdate);
   const instanceSchema: (Schema & SchemaItem)[] = [
     {
       type: "button",
       label: t("settings.instance.change"),
       onClick: () => void changeInstanceFolder()
     },
-    {
-      type: "button",
-      label: t("settings.instance.installGame"),
-      tip: t("settings.instance.installGameTip"),
-      onClick: () => void installGame()
-    }
+    // lite 版（无内置原版游戏包）不提供「安装新游戏」：它需要包里那份压缩档
+    ...(bundledGame
+      ? [
+          {
+            type: "button" as const,
+            label: t("settings.instance.installGame"),
+            tip: t("settings.instance.installGameTip"),
+            onClick: () => void installGame()
+          }
+        ]
+      : [])
   ];
 
   const basicSchema: (Schema & SchemaItem)[] = [
-    {
-      type: "button",
-      label: t("settings.checkUpdate"),
-      tip: t("settings.update") + appVersion,
-      onClick: onCheckUpdate
-    },
+    // lite 版没有更新源（latest.json 里没有它的条目），不显示「检查更新」
+    ...(selfUpdate
+      ? [
+          {
+            type: "button" as const,
+            label: t("settings.checkUpdate"),
+            tip: t("settings.update") + appVersion,
+            onClick: onCheckUpdate
+          }
+        ]
+      : []),
     {
       type: "select",
       label: "语言 / Language",

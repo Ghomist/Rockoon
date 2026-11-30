@@ -34,6 +34,8 @@ pub fn run() {
             commands::app::open_devtools,
             commands::app::restart_app,
             commands::app::read_clipboard_map,
+            commands::app::app_dir,
+            commands::app::capabilities,
             commands::fs::open_in_explorer,
             commands::fs::open,
             commands::fs::exists,

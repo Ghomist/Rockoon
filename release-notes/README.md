@@ -4,6 +4,11 @@
 （见 `.github/workflows/release.yml` 的「读更新日志」步骤）。版本号必须和
 `src-tauri/tauri.conf.json` 里的 `version` 完全一致 —— 文件名就是版本号。
 
+同一个 release 里会发**两个产物**：标准版（`rockoon_<版本>_x64-setup.exe`，内嵌原版游戏包）和
+纯启动器版（`Rockoon Lite_<版本>_x64-setup.exe`）。两者版本号永远一致（lite 配置不写 `version`，
+继承主配置），所以**只写一份日志**：两份产物共有的改动正常写，只影响其中一个的就在条目里点明
+（如「lite 版：…」）。`package.json` 的版本号用 `pnpm version:sync` 对齐，CI 的 `pnpm version:check`
+不一致会直接拒发。
 为什么要强制：这份文件会变成两处的正文 ——
 
 1. GitHub release 的正文；

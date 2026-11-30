@@ -12,6 +12,7 @@ import {
 import { ensureWineReady } from "@/services/wine";
 import { flushOptionsSave } from "@/stores";
 import { useAppStore } from "@/stores/app";
+import { useCapabilitiesStore } from "@/stores/capabilities";
 import { usePrefStore } from "@/stores/pref";
 import { dialog, message } from "@/utils/ui/feedback";
 import { isMac } from "@/utils/platform";
@@ -20,8 +21,11 @@ import { join } from "@tauri-apps/api/path";
 /**
  * 启动前校验 `3D Entities` 里的原版 nmo：被换过 / 缺失就弹窗问用户。
  * 返回 true = 可以继续启动。校验本身失败（读不了目录等）不拦启动。
+ *
+ * lite 版没内置原版游戏包 → 一键恢复原版素材也做不了，就别拦着用户开游戏了。
  */
 async function passVanillaCheck(instancePath: string): Promise<boolean> {
+  if (!useCapabilitiesStore.getState().bundledGame) return true;
   let mismatched: VanillaFileState[];
   try {
     mismatched = await backend.vanilla.verifyLevels(instancePath);

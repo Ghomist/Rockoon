@@ -1,7 +1,7 @@
 {
   "name": "rockoon",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.8.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,9 +11,13 @@
     "fetch:bmodp": "node scripts/fetch-bmodp.mjs",
     "fetch:game": "node scripts/fetch-game.mjs",
     "fetch:wine": "node scripts/fetch-wine.mjs",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version:check": "node scripts/sync-version.mjs --check",
     "build:launcher": "zig cc -target x86-windows-gnu -Os -s -o src-tauri/resources-macos/wine/BallanceLauncher.exe src-launcher/launch.c -luser32 -lshell32",
     "preview": "vite preview",
     "tauri": "cross-env RUST_LOG=info tauri",
+    "tauri:lite": "cross-env RUST_LOG=info tauri build --config src-tauri/tauri.lite.conf.json",
+    "tauri:dev:lite": "cross-env RUST_LOG=info tauri dev --config src-tauri/tauri.lite.conf.json",
     "lint:eslint": "eslint --cache --max-warnings 0 \"{src,mock,build}/**/*.{js,ts,tsx}\" --fix",
     "lint:prettier": "prettier --write \"src/**/*.{js,ts,json,tsx,css,html,md}\"",
     "lint:stylelint": "stylelint --cache --fix \"src/**/*.css\" --cache-location node_modules/.cache/stylelint/",

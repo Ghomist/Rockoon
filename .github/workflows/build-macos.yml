@@ -43,6 +43,9 @@ jobs:
       - name: install frontend dependencies
         run: pnpm install
 
+      - name: 校正版本号
+        run: pnpm version:check
+
       # 原版游戏包约 65MB，由 beforeBuildCommand 里的 pnpm fetch:game 下载并打进 dmg；
       # 脚本（含 PIN）没变就复用上次的缓存
       - name: Cache bundled game archive

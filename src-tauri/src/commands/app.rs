@@ -1,7 +1,7 @@
-use crate::common::exception::{RcResult, RcResultWith};
+use crate::common::exception::{RcError, RcResult, RcResultWith};
 use log::{log, log_enabled, Level};
 use sha2::{Digest, Sha256};
-use tauri::{command, AppHandle, Runtime, WebviewWindow, Window};
+use tauri::{command, AppHandle, Manager, Runtime, WebviewWindow, Window};
 
 #[command]
 pub fn log(level: String, msg: String) -> RcResult {
@@ -108,4 +108,85 @@ pub fn read_clipboard_map(hash: String) -> RcResultWith<Option<String>> {
     let code = text.to_string();
     let _ = clipboard.clear();
     Ok(Some(code))
+}
+
+/// 启动器自己所在的文件夹（Windows 上是 exe 所在目录，macOS 上是 `.app` 所在目录）。
+///
+/// 用来自动认出「绿色版」：游戏和启动器摆在同一个文件夹里时，用户一进启动器就该直接看到它，
+/// 不用再手动选目录（前端 `instanceBackend.getAdjacentInstance()` → `stores/app.ts`）。
+#[command(async)]
+pub fn app_dir() -> RcResultWith<String> {
+    let exe = std::env::current_exe()?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| RcError::Other(format!("定位不到启动器所在目录：{}", exe.display())))?;
+
+    // macOS：.../Rockoon.app/Contents/MacOS/rockoon → 上溯到放 .app 的那个文件夹
+    #[cfg(target_os = "macos")]
+    let dir = {
+        let mut dir = dir.to_path_buf();
+        for _ in 0..3 {
+            match dir.file_name().and_then(|n| n.to_str()) {
+                Some("MacOS") | Some("Contents") => {
+                    if let Some(parent) = dir.parent() {
+                        dir = parent.to_path_buf();
+                        continue;
+                    }
+                }
+                Some(name) if name.ends_with(".app") => {
+                    if let Some(parent) = dir.parent() {
+                        dir = parent.to_path_buf();
+                    }
+                }
+                _ => {}
+            }
+            break;
+        }
+        dir
+    };
+
+    Ok(dir.to_string_lossy().to_string())
+}
+
+/// 这份产物带了什么内置资源 / 能力。
+///
+/// lite 构建（`src-tauri/tauri.lite.conf.json`）不打包原版游戏包、也不参与自更新，前端据此
+/// 把用不了的入口藏掉（安装原版游戏 / 恢复原版素材 / 启动前的素材校验 / 检更新）。
+/// 靠**文件在不在、配置怎么写**判断，而不是编译期 feature —— 同一份代码出两种产物，逻辑只有一条。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Capabilities {
+    /// 有没有内置的原版游戏包（安装原版游戏、恢复原版素材都靠它）
+    bundled_game: bool,
+    /// 能不能自更新（看 `plugins.updater.endpoints` 里有没有地址；lite 版是空数组）
+    self_update: bool,
+}
+
+#[command(async)]
+pub fn capabilities<R: Runtime>(app: AppHandle<R>) -> Capabilities {
+    let bundled_game = app
+        .path()
+        .resolve(
+            crate::commands::game::GAME_ARCHIVE_REL,
+            tauri::path::BaseDirectory::Resource,
+        )
+        .map(|path| path.is_file())
+        .unwrap_or(false);
+
+    // 自更新靠 plugins.updater.endpoints：lite 版把它写成空数组（标准版的 latest.json
+    // 里也没有 lite 的条目，装了只会把人换成标准版）。
+    let self_update = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|updater| updater.get("endpoints"))
+        .and_then(|endpoints| endpoints.as_array())
+        .map(|endpoints| !endpoints.is_empty())
+        .unwrap_or(true);
+
+    Capabilities {
+        bundled_game,
+        self_update,
+    }
 }
