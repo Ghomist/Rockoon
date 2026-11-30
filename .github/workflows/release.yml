@@ -333,6 +333,8 @@ jobs:
       - name: 校正版本号
         run: pnpm version:check
 
+      # lite 产的是 **portable exe**（`--no-bundle`，不打安装包）：用户直接丢进游戏文件夹就行，
+      # 更新就是拿新的 exe 覆盖旧的（所以它不参与自更新，也没有卸载项）。
       # lite 配置把 beforeBuildCommand 换成了 `pnpm build`：不跑 fetch:game，不需要那 65MB。
       # SCCACHE_GHA_ENABLED / CARGO_INCREMENTAL 与 Windows job 一致。
       - name: build lite
@@ -342,18 +344,26 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: pnpm tauri:lite
 
+      - name: 收集 portable exe
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p dist-lite
+          cp src-tauri/target/release/rockoon.exe "dist-lite/Rockoon.Lite_${VERSION}_x64.exe"
+          ls -l dist-lite
+
       - uses: actions/upload-artifact@v4
         with:
           name: rockoon-lite
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: dist-lite/*.exe
 
-      - name: 上传 lite 安装包到 release
+      - name: 上传 portable exe 到 release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          INSTALLER=$(ls src-tauri/target/release/bundle/nsis/*.exe)
-          echo "上传 $INSTALLER 到 rockoon-v$VERSION"
-          gh release upload "rockoon-v$VERSION" "$INSTALLER" --clobber
+          ASSET="dist-lite/Rockoon.Lite_${VERSION}_x64.exe"
+          echo "上传 $ASSET 到 rockoon-v$VERSION"
+          gh release upload "rockoon-v$VERSION" "$ASSET" --clobber
           gh release view "rockoon-v$VERSION" --json assets --jq '.assets[].name'

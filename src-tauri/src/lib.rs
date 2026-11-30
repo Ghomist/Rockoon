@@ -7,6 +7,12 @@ use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Windows：没有 WebView2 运行时的话窗口根本建不出来（portable exe 不会再带安装器），
+    // 先弹个提示再退，否则用户看到的就是「双击没反应」（见 common/webview2.rs）。
+    if !common::webview2::ensure_installed() {
+        std::process::exit(1);
+    }
+
     Builder::default()
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

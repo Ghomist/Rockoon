@@ -1,6 +1,6 @@
 [package]
 name = "rockoon"
-version = "0.1.0"
+version = "2.8.10"
 description = "an all-in-one manager for ballance"
 authors = ["Ghomist"]
 edition = "2021"

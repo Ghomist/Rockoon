@@ -1,7 +1,7 @@
 {
   "name": "rockoon",
   "private": true,
-  "version": "2.8.9",
+  "version": "2.8.10",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,7 @@
     "build:launcher": "zig cc -target x86-windows-gnu -Os -s -o src-tauri/resources-macos/wine/BallanceLauncher.exe src-launcher/launch.c -luser32 -lshell32",
     "preview": "vite preview",
     "tauri": "cross-env RUST_LOG=info tauri",
-    "tauri:lite": "cross-env RUST_LOG=info tauri build --config src-tauri/tauri.lite.conf.json",
+    "tauri:lite": "cross-env RUST_LOG=info tauri build --config src-tauri/tauri.lite.conf.json --no-bundle",
     "tauri:dev:lite": "cross-env RUST_LOG=info tauri dev --config src-tauri/tauri.lite.conf.json",
     "lint:eslint": "eslint --cache --max-warnings 0 \"{src,mock,build}/**/*.{js,ts,tsx}\" --fix",
     "lint:prettier": "prettier --write \"src/**/*.{js,ts,json,tsx,css,html,md}\"",

@@ -312,14 +312,28 @@ pub fn get_temp_dir() -> RcResultWith<String> {
 
 #[command(async)]
 pub fn install_rockoon_mod(app: AppHandle, path: String) -> RcResult {
+    // 标准版把 bmodp 当普通资源文件打包（`bundle.resources`）；lite 版是单个 portable exe，
+    // 旁边没有 resources 目录，那份字节在编译时就嵌进了可执行文件（`src/common/assets.rs`）。
     let mod_path = app.path().resolve(
         "resources/builtin-mods/RockoonIO.bmodp",
         BaseDirectory::Resource,
     )?;
 
-    info!("Instance 'RockoonIO.bmodp' to {:?}", &path);
+    info!(
+        "Instance 'RockoonIO.bmodp' to {:?} (source: {:?})",
+        &path, &mod_path
+    );
 
-    fs::copy(&mod_path, &path)?;
+    if mod_path.is_file() {
+        fs::copy(&mod_path, &path)?;
+    } else if let Some(bytes) = crate::common::assets::BUILTIN_MOD {
+        fs::write(&path, bytes)?;
+    } else {
+        return Err(RcError::Other(format!(
+            "找不到内置模组 RockoonIO.bmodp：资源文件不存在（{:?}），可执行文件里也没有嵌入",
+            &mod_path
+        )));
+    }
 
     Ok(())
 }

@@ -7,9 +7,8 @@
     "beforeBuildCommand": "pnpm build"
   },
   "bundle": {
-    "targets": ["nsis"],
     "createUpdaterArtifacts": false,
-    "resources": ["resources/builtin-mods/**/*", "resources/vanilla/**/*"]
+    "resources": []
   },
   "plugins": {
     "updater": {

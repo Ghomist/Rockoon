@@ -67,6 +67,31 @@ if (pkgVersion !== version) {
   }
 }
 
+// 3. src-tauri/Cargo.toml 的 [package] version 也跟主配置对齐（同样只给工具链看，
+//    最容易被忘 —— 之前一直停在 0.1.0）。只改 [package] 段里那一处，不碰依赖版本。
+const cargoPath = rel("src-tauri/Cargo.toml");
+const cargoText = readFileSync(cargoPath, "utf8");
+const cargoRe = /(\[package\][\s\S]*?\nversion\s*=\s*")[^"]*(")/;
+const cargoMatch = cargoText.match(cargoRe);
+if (!cargoMatch) {
+  console.error("✖ src-tauri/Cargo.toml 里找不到 [package] 段的 version");
+  process.exit(1);
+}
+const cargoVersion = cargoText
+  .slice(cargoMatch.index)
+  .match(/version\s*=\s*"([^"]*)"/)[1];
+
+if (cargoVersion !== version) {
+  if (check) {
+    problems.push(
+      `src-tauri/Cargo.toml 是 ${cargoVersion}，tauri.conf.json 是 ${version} —— 跑一下 pnpm version:sync`
+    );
+  } else {
+    writeFileSync(cargoPath, cargoText.replace(cargoRe, `$1${version}$2`));
+    console.log(`✔ src-tauri/Cargo.toml: ${cargoVersion} → ${version}`);
+  }
+}
+
 if (problems.length) {
   for (const problem of problems) console.error(`✖ ${problem}`);
   process.exit(1);

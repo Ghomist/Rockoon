@@ -107,12 +107,21 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 同一份代码、两套产物：标准版内嵌原版游戏包，lite 版只当启动器。**不做编译期 feature、不删功能代码**
 —— 标准版还要装游戏，删了就得维护两套前端。
 
-- **产物**：`pnpm tauri:lite`（= `tauri build --config src-tauri/tauri.lite.conf.json`，另有
-  `pnpm tauri:dev:lite`）。lite 配置只覆盖四处：`productName: "Rockoon Lite"`、
-  `identifier: com.ghomist.rockoon.lite`、`bundle.resources` **显式列出**
-  `resources/builtin-mods/**/*` + `resources/vanilla/**/*`（写成 `resources/**/*` 会把 65MB 游戏包带进去）、
-  `plugins.updater.endpoints: []` + `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成
-  `pnpm build`（不跑 `fetch:game`）。实测 NSIS 安装包：debug 8.06MB / release 4.84MB（标准版 release 是 73.7MB）。
+- **产物是单个 portable exe，没有安装包**：`pnpm tauri:lite`（= `tauri build --config
+  src-tauri/tauri.lite.conf.json --no-bundle`，另有 `pnpm tauri:dev:lite`）只产出
+  `target/release/rockoon.exe`（release 实测 **11.9 MiB**），发布时改名成
+  `Rockoon.Lite_<版本>_x64.exe`。用户直接丢进游戏文件夹就能用，**升级就是拿新的 exe 覆盖旧的**
+  （所以它不参与自更新、没有卸载项、也不需要签名密钥）。
+- lite 配置只覆盖四处：`productName: "Rockoon Lite"`、`identifier: com.ghomist.rockoon.lite`、
+  `bundle.resources: []`（什么都不带）、`plugins.updater.endpoints: []` +
+  `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成 `pnpm build`（不跑 `fetch:game`）。
+- **内置模组不靠旁文件**：`RockoonIO.bmodp` 在 `build.rs` 里 `include_bytes!` 进二进制
+  （`src/common/assets.rs` 的 `BUILTIN_MOD`，文件不存在就 `None`，所以 `cargo check` 不用先跑 C++）。
+  `commands/fs.rs` 的 `install_rockoon_mod` 先找 resources 目录里的文件（标准版），找不到就用嵌入的
+  那份（lite）。原版素材清单是 `include_str!`，运行时本来就不需要旁文件。
+- **WebView2 要靠系统**：portable 没有安装器，所以 `src/common/webview2.rs` 在建窗口之前查一次
+  注册表（`EdgeUpdate\Clients\{F3017226-…}\pv`，三处：HKLM / WOW6432Node / HKCU），缺了就弹原生
+  `MessageBoxW` 并可以把下载页 `ShellExecuteW` 出去，然后退出 —— 否则用户看到的是「双击没反应」。
 - **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置包**在不在**
   （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`selfUpdate` 看 `plugins.updater.endpoints` 是不是空数组。
   前端读进 `src/stores/capabilities.ts`（`initStores` 里在 `booted` 之前先问完，免得闪一下用不了的按钮）。
@@ -124,12 +133,12 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
   各自的安装目录），但「当前实例」也是各自记的。lite 不参与自更新：`latest.json` 里没有它的条目，
   走了只会把人换成标准版。
 - **发布**：`.github/workflows/release.yml` 的 `publish-lite` job（`needs: publish-windows`，
-  等 release 建好再 `gh release upload` 那个 NSIS 安装包）；它不签更新包，所以不需要签名密钥。
+  等 release 建好再 `gh release upload` 那个 portable exe，并同时传一份 artifact）。
   下载站那边要单独加条目（不在本仓库）。
 - **版本号跟标准版一致**：`tauri.lite.conf.json` **不写 `version`**（叠加配置，不写就继承
-  `tauri.conf.json`），所以同一个 tag 下两个安装包同名不同版本号——`rockoon_<版本>_x64-setup.exe`
-  与 `Rockoon Lite_<版本>_x64-setup.exe`。改版本只改主配置那一处，再 `pnpm version:sync` 对齐
-  `package.json`（`pnpm version:check` 不一致时三个 job 都直接拒发）。
+  `tauri.conf.json`），所以同一个 tag 下两个产物：`rockoon_<版本>_x64-setup.exe`（安装包）与
+  `Rockoon.Lite_<版本>_x64.exe`（portable）。改版本只改主配置那一处，再 `pnpm version:sync`
+  对齐 `package.json` 和 `src-tauri/Cargo.toml`（`pnpm version:check` 不一致时三个 job 都直接拒发）。
 
 ## 实例选择（记住的路径 → 启动器所在文件夹）
 
