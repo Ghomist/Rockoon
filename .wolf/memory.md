@@ -679,3 +679,5 @@
 | 19:57 | Session end: 11 writes across 4 files (fs.rs, index.ts, shots.mjs, eval.mjs) | 9 reads | ~6983 tok |
 | 19:58 | Session end: 11 writes across 4 files (fs.rs, index.ts, shots.mjs, eval.mjs) | 9 reads | ~6983 tok |
 | 19:59 | Session end: 11 writes across 4 files (fs.rs, index.ts, shots.mjs, eval.mjs) | 9 reads | ~6983 tok |
+
+| 01:51 | 首页加「快速设置」：全屏/窗口（新 Player 的 Player.ini）、解锁全部关卡、BLinguist 一键安装 + 语言下拉 | src/views/components/QuickSettings.tsx, src/services/blinguist.ts, src/views/Start.tsx, i18n | tsc + eslint 通过，未在真机界面验证 | ~25k |

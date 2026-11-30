@@ -503,7 +503,39 @@
     "loaderDisabled": "已停用",
     "lastPlayed": "上次游玩：{time}",
     "manage": "管理",
-    "community": "社区与帮助"
+    "community": "社区与帮助",
+    "quick": {
+      "title": "快速设置",
+      "saveFailed": "保存失败：{error}",
+      "display": {
+        "label": "显示模式",
+        "desc": "下次启动游戏时生效",
+        "needNewPlayer": "需要新版 Player",
+        "fullscreen": "全屏",
+        "windowed": "窗口",
+        "savedFullscreen": "已设为全屏，下次启动生效",
+        "savedWindowed": "已设为窗口，下次启动生效"
+      },
+      "unlock": {
+        "label": "关卡进度",
+        "desc": "已解锁 {count} / {total} 关",
+        "action": "全部解锁",
+        "done": "已全部解锁"
+      },
+      "linguist": {
+        "label": "多语言",
+        "desc": "BLinguist：游戏内文字的语言",
+        "notInstalled": "未安装多语言 mod（BLinguist）",
+        "needLoader": "需要先安装 Mod 加载器",
+        "running": "游戏运行中，退出后再修改",
+        "install": "一键安装",
+        "installing": "安装中",
+        "off": "不启用",
+        "Chinese": "中文",
+        "English": "English",
+        "saved": "多语言设置已保存，下次进游戏生效"
+      }
+    }
   },
   "profile": {
     "currentLabel": "当前配置",

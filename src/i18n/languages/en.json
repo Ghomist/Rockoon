@@ -611,7 +611,39 @@
     "loaderDisabled": "Disabled",
     "lastPlayed": "Last played {time}",
     "manage": "Manage",
-    "community": "Community & help"
+    "community": "Community & help",
+    "quick": {
+      "title": "Quick settings",
+      "saveFailed": "Failed to save: {error}",
+      "display": {
+        "label": "Display mode",
+        "desc": "Applies the next time the game starts",
+        "needNewPlayer": "Requires the new Player",
+        "fullscreen": "Fullscreen",
+        "windowed": "Windowed",
+        "savedFullscreen": "Set to fullscreen, applies on next launch",
+        "savedWindowed": "Set to windowed, applies on next launch"
+      },
+      "unlock": {
+        "label": "Level progress",
+        "desc": "{count} / {total} levels unlocked",
+        "action": "Unlock all",
+        "done": "All unlocked"
+      },
+      "linguist": {
+        "label": "Language mod",
+        "desc": "BLinguist: in-game text language",
+        "notInstalled": "BLinguist is not installed",
+        "needLoader": "Requires a mod loader",
+        "running": "Game is running, change it after exiting",
+        "install": "Install",
+        "installing": "Installing",
+        "off": "Disabled",
+        "Chinese": "中文",
+        "English": "English",
+        "saved": "Language setting saved, applies next time you play"
+      }
+    }
   },
   "common": {
     "loading": "Loading…",

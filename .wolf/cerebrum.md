@@ -27,6 +27,8 @@
 
 - **无头验证主窗口（用户开着 rockoon.exe 时）**：单实例插件会把 `tauri dev` 转发给已开的进程，别关用户的。用 vite + 无头 Edge，`Page.addScriptToEvaluateOnNewDocument` 注入假 `__TAURI_INTERNALS__`（要带 `plugins.path.sep`、`transformCallback`，`plugin:path|join` 要规整分隔符，`read_options` 不能返回 null，否则 Start 页崩），下载站接口走线上（`--proxy-server=http://127.0.0.1:4754`）。
 
+- **BLinguist / 首页快速设置（2026-12-01）**：BLinguist 在下载站是资源 id 24（`/packages?q=名字` 能搜 id）。配置 `ModLoader/Configs/BLinguist.cfg` 的 `Core { B Enable / S Language }`；装了但没进过游戏时 cfg 不存在，要自己按 BML 格式写一份最小的。后端 `read_mod_config` 会跳过文件第一行（BML 的头注释），`save_mod_config` 不写头。`backend.enable(dir, name)` 要传带 `.disable` 的文件名。仓库文件是 CRLF（autocrlf），PowerShell 里拼替换锚点要按 `\r\n` 来。
+
 ## Do-Not-Repeat
 
 - [2026-11-27] HMR 改过 store 之后整页刷新也可能出现两份 `stores/app.ts`（一份带 `?t=`），表现为卡在开屏（booted 设到了另一份上）。验证前先查 `performance.getEntriesByType("resource")` 有没有重复的 store URL，有就重启 dev server（TaskStop 不会杀掉子进程：按 1420 端口找 node 进程 + rockoon.exe 再 taskkill）。Git Bash 里给 node 脚本传 `/game` 这类参数记得 `MSYS_NO_PATHCONV=1`。

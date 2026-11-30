@@ -26,6 +26,7 @@ import { formatPlaytime, formatRelativeTime, formatTime } from "@/utils/format";
 import { changeInstanceFolder, useVanillaInstall } from "@/services/game";
 import { useCapabilitiesStore } from "@/stores/capabilities";
 import PatchOptionsDialog from "@/components/PatchOptionsDialog";
+import QuickSettings from "@/views/components/QuickSettings";
 import { useT } from "@/i18n";
 import { confirmTasAutoplayOff } from "@/services/tasGuard";
 import backend from "@/backend";
@@ -336,6 +337,8 @@ export default function Start() {
           onClick={() => navigate("/mods")}
         />
       </section>
+
+      <QuickSettings instance={instance} />
 
       {/* ── 快捷入口 + 社区 ─────────────────────────────────── */}
       <section className="grid gap-3 lg:grid-cols-3">

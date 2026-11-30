@@ -568,3 +568,7 @@
 ## src/components/ (added 2026-11-27)
 
 - `ProfileSwitcher.tsx` — 标题栏「当前配置」下拉：切换/新建/重命名/删除选项配置 (~900 tok)
+
+## 首页快速设置（2026-12-01 新增）
+- `src/views/components/QuickSettings.tsx` — 首页快速设置卡片：DisplayModeTile（Player.ini FullScreen，仅新 Player）/ UnlockLevelsTile / LinguistTile (~2600 tok)
+- `src/services/blinguist.ts` — BLinguist：查找 mod 文件、读写 ModLoader/Configs/BLinguist.cfg 的 Core.Enable/Language、从下载站（资源 id 24）安装 (~1200 tok)
