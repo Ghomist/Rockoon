@@ -89,6 +89,8 @@ jobs:
           {
             echo "body<<__ROCKOON_NOTES_EOF__"
             cat "$FILE"
+            # 文件末尾没有换行时结束标记会粘在最后一行上，GitHub 认不出来
+            [ -n "$(tail -c1 "$FILE")" ] && echo
             echo "__ROCKOON_NOTES_EOF__"
           } >> "$GITHUB_OUTPUT"
 

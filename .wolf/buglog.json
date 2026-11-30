@@ -1343,6 +1343,18 @@
       "related_bugs": [],
       "occurrences": 1,
       "last_seen": "2026-11-27T19:30:00+08:00"
+    },
+    {
+      "id": "bug-085",
+      "timestamp": "2026-12-01T02:30:00.000Z",
+      "error_message": "Publish 读更新日志：Invalid value. Matching delimiter not found '__ROCKOON_NOTES_EOF__'",
+      "file": "release-notes/2.8.12.md",
+      "root_cause": "更新日志用 PowerShell here-string 写出，末尾没有换行；CI 把 cat 的输出和结束标记写进 GITHUB_OUTPUT 时标记粘在了最后一行",
+      "fix": "补上末尾换行；release.yml 在 cat 后检测文件不以换行结尾就补一个 echo",
+      "tags": ["ci", "release-notes", "github-actions", "newline"],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-01T02:30:00.000Z"
     }
   ]
 }
