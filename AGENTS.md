@@ -112,7 +112,7 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
   `identifier: com.ghomist.rockoon.lite`、`bundle.resources` **显式列出**
   `resources/builtin-mods/**/*` + `resources/vanilla/**/*`（写成 `resources/**/*` 会把 65MB 游戏包带进去）、
   `plugins.updater.endpoints: []` + `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成
-  `pnpm build`（不跑 `fetch:game`）。实测 debug 版 NSIS 安装包 8.06MB（标准版是 70MB+）。
+  `pnpm build`（不跑 `fetch:game`）。实测 NSIS 安装包：debug 8.06MB / release 4.84MB（标准版 release 是 73.7MB）。
 - **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置包**在不在**
   （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`selfUpdate` 看 `plugins.updater.endpoints` 是不是空数组。
   前端读进 `src/stores/capabilities.ts`（`initStores` 里在 `booted` 之前先问完，免得闪一下用不了的按钮）。
