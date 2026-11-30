@@ -22,10 +22,11 @@ import { join } from "@tauri-apps/api/path";
  * 启动前校验 `3D Entities` 里的原版 nmo：被换过 / 缺失就弹窗问用户。
  * 返回 true = 可以继续启动。校验本身失败（读不了目录等）不拦启动。
  *
- * lite 版没内置原版游戏包 → 一键恢复原版素材也做不了，就别拦着用户开游戏了。
+ * 校验靠**内嵌的关卡包**（`resources/vanilla/levels.br`，标准版与 lite 版都带）：
+ * 包不在就校不了，别拦着用户开游戏。
  */
 async function passVanillaCheck(instancePath: string): Promise<boolean> {
-  if (!useCapabilitiesStore.getState().bundledGame) return true;
+  if (!useCapabilitiesStore.getState().vanillaRestore) return true;
   let mismatched: VanillaFileState[];
   try {
     mismatched = await backend.vanilla.verifyLevels(instancePath);

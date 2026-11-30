@@ -109,35 +109,48 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 
 - **产物是单个 portable exe，没有安装包**：`pnpm tauri:lite`（= `tauri build --config
   src-tauri/tauri.lite.conf.json --no-bundle`，另有 `pnpm tauri:dev:lite`）只产出
-  `target/release/rockoon.exe`（release 实测 **11.9 MiB**），发布时改名成
-  `Rockoon.Lite_<版本>_x64.exe`。用户直接丢进游戏文件夹就能用，**升级就是拿新的 exe 覆盖旧的**
-  （所以它不参与自更新、没有卸载项、也不需要签名密钥）。
+  `target/release/rockoon.exe`（2.8.11 实测 **17.2 MiB**，含内嵌的 `RockoonIO.bmodp` 与 5.3MB 关卡包），
+  发布时改名成 `rockoon-lite_<版本>_x64.exe`（跟标准版 `rockoon_<版本>_x64-setup.exe` 一个风格）。
+  用户直接丢进游戏文件夹就行，没有卸载项、也不需要签名密钥。
+- **lite 也能自升级**（自 2.8.11）：没有安装器可用，所以 `commands/lite_update.rs` 自己干 ——
+  读 release 里的 `lite.json`（版本 / url / sha256 / size / notes）→ 下到 `<exe>.new` →
+  校验 → **运行中的 exe 不能覆盖但能改名**：旧的改成 `<exe>.old`、新的顶上去 →
+  `cmd` 隔 3 秒拉起新 exe 后 `exit(0)`（先退自己，否则单实例插件会把新进程顶掉）→
+  下次启动开局 `cleanup_old_exe` 删 `.old`。前端在 `services/updater.ts` 里分两条路：
+  `selfUpdate` 走更新插件，`portableUpdate` 走这套，弹窗与下载任务页表现完全一致。
+  **lite 的条目不进 `latest.json`**（那个是更新插件的），进去了只会把 lite 用户换成标准版。
 - lite 配置只覆盖四处：`productName: "Rockoon Lite"`、`identifier: com.ghomist.rockoon.lite`、
   `bundle.resources: []`（什么都不带）、`plugins.updater.endpoints: []` +
   `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成 `pnpm build`（不跑 `fetch:game`）。
-- **内置模组不靠旁文件**：`RockoonIO.bmodp` 在 `build.rs` 里 `include_bytes!` 进二进制
-  （`src/common/assets.rs` 的 `BUILTIN_MOD`，文件不存在就 `None`，所以 `cargo check` 不用先跑 C++）。
+- **内置模组与关卡包都不靠旁文件**：`RockoonIO.bmodp` 与 `resources/vanilla/levels.br` 都在
+  `build.rs` 里 `include_bytes!` 进二进制（`src/common/assets.rs` 的 `BUILTIN_MOD` / `VANILLA_LEVELS`，
+  文件不存在就 `None`，所以 `cargo check` 不用先跑 C++），`bundle.resources: []` 才成立。
   `commands/fs.rs` 的 `install_rockoon_mod` 先找 resources 目录里的文件（标准版），找不到就用嵌入的
   那份（lite）。原版素材清单是 `include_str!`，运行时本来就不需要旁文件。
 - **WebView2 要靠系统**：portable 没有安装器，所以 `src/common/webview2.rs` 在建窗口之前查一次
   注册表（`EdgeUpdate\Clients\{F3017226-…}\pv`，三处：HKLM / WOW6432Node / HKCU），缺了就弹原生
   `MessageBoxW` 并可以把下载页 `ShellExecuteW` 出去，然后退出 —— 否则用户看到的是「双击没反应」。
-- **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置包**在不在**
-  （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`selfUpdate` 看 `plugins.updater.endpoints` 是不是空数组。
+- **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置游戏包**在不在**
+  （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`vanillaRestore` 看内嵌关卡包在不在
+  （`assets::VANILLA_LEVELS`，两种产物都有），`selfUpdate` 看 `plugins.updater.endpoints` 是不是
+  空数组，`portableUpdate` 就是它的反面（= lite 自己换 exe）。
   前端读进 `src/stores/capabilities.ts`（`initStores` 里在 `booted` 之前先问完，免得闪一下用不了的按钮）。
-- **新增靠内置包 / 自更新的入口，必须用这两个标志包住**（现在的清单）：`views/Start.tsx` 与
-  `views/Settings.tsx`（安装原版游戏）、`views/Onboarding.tsx`（首次引导里的「下载原版游戏」）、
-  `views/Patches.tsx`（原版素材卡片 + `checkVanilla`）、`services/launcher.ts` 的 `passVanillaCheck`
-  （lite 直接放行）、`main.tsx` 的自动检查更新与设置页「检查更新」。漏一个，lite 用户就会点到一个必然失败的按钮。
+- **新增靠内置包 / 升级能力的入口，必须用这几个标志包住**（现在的清单）：`views/Start.tsx` 与
+  `views/Settings.tsx`、`views/Onboarding.tsx`（首次引导里的「下载原版游戏」）用 `bundledGame`；
+  `views/Patches.tsx`（原版素材卡片 + `checkVanilla`）与 `services/launcher.ts` 的 `passVanillaCheck`
+  用 `vanillaRestore`（lite 也有）；`main.tsx` 的自动检查更新用 `selfUpdate || portableUpdate`，
+  设置页「检查更新」用同一个判断。漏一个，lite 用户就会点到一个必然失败的按钮。
 - **两个产物可以共存在一台机器上**（identifier 不同 → 各自的配置 / 日志目录，productName 不同 →
-  各自的安装目录），但「当前实例」也是各自记的。lite 不参与自更新：`latest.json` 里没有它的条目，
-  走了只会把人换成标准版。
+  各自的安装目录），但「当前实例」也是各自记的。两者都自升级，但走的是两套清单：标准版看
+  `latest.json`（更新插件 + NSIS），lite 看 `lite.json`（自己换 exe）。
 - **发布**：`.github/workflows/release.yml` 的 `publish-lite` job（`needs: publish-windows`，
-  等 release 建好再 `gh release upload` 那个 portable exe，并同时传一份 artifact）。
-  下载站那边要单独加条目（不在本仓库）。
+  等 release 建好再 `gh release upload` 那个 portable exe **和 `lite.json`**，并同时传一份 artifact）。
+  `lite.json` 由 job 里一段 node 生成（version / url / sha256 / size / notes，notes 取自
+  `release-notes/<版本>.md`），**先传 exe 再传清单**，否则已经装了 lite 的人会看到一个指向
+  还不存在的资产的清单。下载站那边要单独加条目（不在本仓库）。
 - **版本号跟标准版一致**：`tauri.lite.conf.json` **不写 `version`**（叠加配置，不写就继承
   `tauri.conf.json`），所以同一个 tag 下两个产物：`rockoon_<版本>_x64-setup.exe`（安装包）与
-  `Rockoon.Lite_<版本>_x64.exe`（portable）。改版本只改主配置那一处，再 `pnpm version:sync`
+  `rockoon-lite_<版本>_x64.exe`（portable）。改版本只改主配置那一处，再 `pnpm version:sync`
   对齐 `package.json` 和 `src-tauri/Cargo.toml`（`pnpm version:check` 不一致时三个 job 都直接拒发）。
 
 ## 实例选择（记住的路径 → 启动器所在文件夹）
@@ -175,15 +188,21 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 ## 原版素材校验（3D Entities）
 
 启动器内置了一份原版游戏的文件哈希，用来发现「关卡 / 组件被换掉」并一键恢复；恢复用的文件
-直接取自上面那份**内置游戏包**（不再单独内嵌 nmo 包）。
+取自**内嵌的关卡包**（`src-tauri/resources/vanilla/levels.br`，标准版与 lite 版都嵌进二进制。
+以前是直接从整包游戏里取 —— lite 不带整包，所以单独抽了一份，`bundle.resources: []` 才成立）。
 
 - **清单** `src-tauri/resources/vanilla/manifest.json`（359 个文件的 sha256，编译时
   `include_str!` 嵌进二进制，运行时不依赖它还在）。
-- **重新生成**：`powershell -File tools/gen-vanilla-assets.ps1 -SourceDir <解压好的原版游戏>`
+- **关卡包** `src-tauri/resources/vanilla/levels.br`（约 5.3MB）：清单里那 51 个 nmo 的
+  **brotli 压缩 tar**（19.2MB → 5.3MB），运行时用 `brotli-decompressor` 解到内存再按需取文件。
+  生成：`node tools/pack-vanilla-levels.mjs <解压好的原版游戏>`（只读清单里的文件，其余一律不要）；
+  它**入库**，不靠 `fetch:game`。
+- **重新生成清单**：`powershell -File tools/gen-vanilla-assets.ps1 -SourceDir <解压好的原版游戏>`
   （下载 `https://dl.ballance.top/game/download` 解压到一个空目录即可），只生成清单。
   换原版包时三件事一起做：上传新包到下载站 → 改 `scripts/fetch-game.mjs` 的 PIN →
-  `pnpm fetch:game --force`，然后跑 `cargo test --lib vanilla`（校验清单项数、内置包与
-  清单哈希一致、modified/missing 判定；内置包不在时这两个测试会跳过）。
+  `pnpm fetch:game --force`（换原版包时还要重跑 `tools/pack-vanilla-levels.mjs`），然后跑
+  `cargo test --lib vanilla`（校验清单项数、关卡包与清单哈希一致、modified/missing 判定；
+  关卡包入库，所以这三个测试在干净 clone 上也能跑）。
 - **校验范围只有** `3D Entities/**/*.nmo`（扩展名大小写不敏感，原版 `.nmo`/`.NMO` 混用）：
   13 个关卡 + 组件共 51 个文件。Bin、材质、音效不在范围内。
 - **启动时校验**：`src/services/launcher.ts` 的 `passVanillaCheck()` 在 `launchInstance()` 里跑

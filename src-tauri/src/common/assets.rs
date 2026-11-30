@@ -1,12 +1,18 @@
 //! 编译时嵌进二进制的资源。
 //!
-//! 只有一样东西需要它：`RockoonIO.bmodp`（内置模组）。标准版是把它当普通资源文件打的
-//! （`bundle.resources`），但 lite 版是**单个 portable exe**、旁边没有任何 resources 目录，
-//! 所以那份字节必须在编译时进二进制。
+//! 两样东西：
 //!
-//! 真正的 `include_bytes!` 由 `build.rs` 生成（文件不进 git，由 `pnpm build:bmodp` 产出）：
-//! 有就嵌、没有就是 `None` —— 这样 `cargo check` / 只改前端时不用先跑 C++ 构建。
+//! - `RockoonIO.bmodp`（内置模组）：标准版是把它当普通资源文件打的（`bundle.resources`），
+//!   但 lite 版是**单个 portable exe**、旁边没有任何 resources 目录，所以那份字节必须进二进制。
+//!   文件不进 git（`pnpm build:bmodp` 才产出），有就嵌、没有就是 `None` —— 这样 `cargo check` /
+//!   只改前端时不用先跑 C++ 构建。
+//! - `levels.br`（原版关卡包，51 个 nmo）：`commands/vanilla.rs` 的一键恢复用它。它**入库**
+//!   （`tools/pack-vanilla-levels.mjs` 产出），所以两种产物都有这套能力，不用为了几个关卡把
+//!   65MB 的完整游戏包塞进 lite。
+//!
+//! 两个 `include_bytes!` 都是 `build.rs` 生成的。
 include!(concat!(env!("OUT_DIR"), "/builtin_mod.rs"));
+include!(concat!(env!("OUT_DIR"), "/vanilla_levels.rs"));
 
 #[cfg(test)]
 mod tests {

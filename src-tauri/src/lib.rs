@@ -30,6 +30,10 @@ pub fn run() {
             {
                 let _ = app.deep_link().register_all();
             }
+
+            // lite（portable）版升级过自己之后，旁边会留一份 <exe>.old：
+            // 那次改名发生在旧进程还在跑的时候，唯一能删它的时机就是下一次启动开局。
+            std::thread::spawn(commands::lite_update::cleanup_old_exe);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -79,6 +83,8 @@ pub fn run() {
             commands::frame_limit::game_frame_limit,
             commands::game::start_game_install,
             commands::game::start_patch_install,
+            commands::lite_update::lite_update_check,
+            commands::lite_update::lite_update_install,
             commands::game::cancel_game_install,
             commands::network::set_network_config,
             commands::network::test_network_config,

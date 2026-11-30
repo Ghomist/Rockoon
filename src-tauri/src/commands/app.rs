@@ -156,10 +156,15 @@ pub fn app_dir() -> RcResultWith<String> {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capabilities {
-    /// 有没有内置的原版游戏包（安装原版游戏、恢复原版素材都靠它）
+    /// 有没有内置的原版游戏包（「安装原版游戏」靠它；lite 版没有）
     bundled_game: bool,
-    /// 能不能自更新（看 `plugins.updater.endpoints` 里有没有地址；lite 版是空数组）
+    /// 能不能校验 / 一键恢复原版素材：看内嵌的关卡包（`resources/vanilla/levels.br`）
+    /// 在不在 —— 标准版和 lite 版都嵌了它，所以两边都是 true，只有开发构建忘了打包才 false
+    vanilla_restore: bool,
+    /// 能不能用更新插件自更新（看 `plugins.updater.endpoints` 里有没有地址；lite 版是空数组）
     self_update: bool,
+    /// 能不能**换掉自己的 exe** 来升级（lite 版：没有安装器，自己下载 + 改名 + 重启）
+    portable_update: bool,
 }
 
 #[command(async)]
@@ -187,6 +192,9 @@ pub fn capabilities<R: Runtime>(app: AppHandle<R>) -> Capabilities {
 
     Capabilities {
         bundled_game,
+        // lite 没有安装器，所以「能不能升级」拆成两种：装包装的（更新插件）和换自己的（portable）
+        portable_update: !self_update,
+        vanilla_restore: crate::common::assets::VANILLA_LEVELS.is_some(),
         self_update,
     }
 }

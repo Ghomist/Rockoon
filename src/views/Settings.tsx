@@ -108,8 +108,10 @@ export default function Settings() {
 
   /** lite 版没内置原版游戏包，就没有「安装新游戏」这一项 */
   const bundledGame = useCapabilitiesStore(s => s.bundledGame);
-  /** lite 版没有更新源，也不提供「检查更新」 */
+  /** 能不能升级：标准版靠更新插件（selfUpdate），lite 靠换自己的 exe（portableUpdate） */
   const selfUpdate = useCapabilitiesStore(s => s.selfUpdate);
+  const portableUpdate = useCapabilitiesStore(s => s.portableUpdate);
+  const canUpdate = selfUpdate || portableUpdate;
   const instanceSchema: (Schema & SchemaItem)[] = [
     {
       type: "button",
@@ -130,8 +132,8 @@ export default function Settings() {
   ];
 
   const basicSchema: (Schema & SchemaItem)[] = [
-    // lite 版没有更新源（latest.json 里没有它的条目），不显示「检查更新」
-    ...(selfUpdate
+    // 能不能升级：标准版有更新源，lite 自己换 exe；都没有就不显示
+    ...(canUpdate
       ? [
           {
             type: "button" as const,

@@ -344,26 +344,55 @@ jobs:
           CARGO_INCREMENTAL: "0"
         run: pnpm tauri:lite
 
+      # 命名跟标准版一致的风格：rockoon_<版本>_x64-setup.exe ↔ rockoon-lite_<版本>_x64.exe
       - name: 收集 portable exe
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p dist-lite
-          cp src-tauri/target/release/rockoon.exe "dist-lite/Rockoon.Lite_${VERSION}_x64.exe"
+          cp src-tauri/target/release/rockoon.exe "dist-lite/rockoon-lite_${VERSION}_x64.exe"
           ls -l dist-lite
+
+      # lite 的自更新清单（Rust `commands/lite_update.rs` 里 `MANIFEST_URL` 读的就是这个）：
+      # 不给它进 latest.json —— 那个是更新插件的，进去了只会把 lite 用户换成标准版。
+      - name: 生成 lite.json（portable 自更新清单）
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const crypto = require("crypto");
+            const [version, file] = process.argv.slice(1);
+            const bytes = fs.readFileSync(file);
+            const name = path.basename(file);
+            const manifest = {
+              version,
+              url: `https://github.com/Ghomist/Rockoon/releases/download/rockoon-v${version}/${name}`,
+              sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+              size: bytes.length,
+              // 弹窗里的更新日志（components/UpdateNotes 负责排版）
+              notes: fs.readFileSync(path.join("release-notes", version + ".md"), "utf8")
+            };
+            fs.writeFileSync("dist-lite/lite.json", JSON.stringify(manifest, null, 2));
+            console.log(manifest.url, manifest.size);
+          ' "$VERSION" "dist-lite/rockoon-lite_${VERSION}_x64.exe"
+          cat dist-lite/lite.json
 
       - uses: actions/upload-artifact@v4
         with:
           name: rockoon-lite
           path: dist-lite/*.exe
 
-      - name: 上传 portable exe 到 release
+      # 先传 exe 再传清单：不然已经装了 lite 的人会看到一个指向还不存在的资产的清单
+      - name: 上传 portable exe 与 lite.json 到 release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          ASSET="dist-lite/Rockoon.Lite_${VERSION}_x64.exe"
+          ASSET="dist-lite/rockoon-lite_${VERSION}_x64.exe"
           echo "上传 $ASSET 到 rockoon-v$VERSION"
           gh release upload "rockoon-v$VERSION" "$ASSET" --clobber
+          gh release upload "rockoon-v$VERSION" "dist-lite/lite.json" --clobber
           gh release view "rockoon-v$VERSION" --json assets --jq '.assets[].name'

@@ -56,10 +56,28 @@ export type VanillaRestoreResult = {
 
 /** 这份产物带了什么内置资源（lite 构建没有内置的原版游戏包，见 tauri.lite.conf.json） */
 export type Capabilities = {
-  /** 有没有内置的原版游戏包：离线安装原版游戏、一键恢复原版素材都靠它 */
+  /** 有没有内置的原版游戏包：离线安装原版游戏靠它（lite 版没有） */
   bundledGame: boolean;
-  /** 能不能自更新：lite 版没有更新源，不自动查也不显示「检查更新」 */
+  /** 能不能校验 / 一键恢复原版素材：看内嵌的关卡包在不在（两种产物都有） */
+  vanillaRestore: boolean;
+  /** 能不能用更新插件自更新（lite 版没有更新源） */
   selfUpdate: boolean;
+  /** 能不能换掉自己的 exe 来升级（lite 版：portable，没有安装器） */
+  portableUpdate: boolean;
+};
+
+/** `lite_update_check` 的返回：有新版本时的信息（`null` = 已是最新） */
+export type LiteUpdate = {
+  version: string;
+  notes: string;
+  size: number;
+};
+
+/** `lite-update:progress` 事件 */
+export type LiteUpdateProgress = {
+  downloaded: number;
+  total: number;
+  percent: number;
 };
 
 const common = {
@@ -79,7 +97,15 @@ const common = {
    */
   appDir: () => invoke<string>("app_dir"),
   /** 这份产物带没带内置的原版游戏包（决定「安装游戏 / 恢复原版素材」入口显不显示） */
-  capabilities: () => invoke<Capabilities>("capabilities")
+  capabilities: () => invoke<Capabilities>("capabilities"),
+  /**
+   * lite（portable）版的自更新：没有安装器，自己下载新的 exe 并把当前这个换掉。
+   * 清单跟 GitHub release 的 `lite.json` 走（publish-lite job 上传）。
+   */
+  liteUpdateCheck: () => invoke<LiteUpdate | null>("lite_update_check"),
+  /** 下载 + 校验 + 换掉自己 + 重启（成功时这个命令不会返回：进程已经退出） */
+  liteUpdateInstall: (version: string) =>
+    invoke<undefined>("lite_update_install", { version })
 };
 
 const ballance = {
