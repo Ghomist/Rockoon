@@ -319,6 +319,14 @@ pub fn install_rockoon_mod(app: AppHandle, path: String) -> RcResult {
         BaseDirectory::Resource,
     )?;
 
+    // 全新的原版游戏目录里没有 ModLoader/Mods（那是 BML 装的时候才建的），
+    // fs::copy / fs::write 不会自己建父目录 —— 少了这段就会静默失败（io error 3）。
+    if let Some(parent) = path::Path::new(&path).parent() {
+        if !parent.exists() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+
     info!(
         "Instance 'RockoonIO.bmodp' to {:?} (source: {:?})",
         &path, &mod_path
