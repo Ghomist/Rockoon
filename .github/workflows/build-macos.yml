@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: macos-latest # Apple 芯片
     steps:
-      # C++ 模组在 macOS 上编不了（32 位 MSVC），构建时从 Windows 版的 release 里取（scripts/fetch-bmodp.mjs），
+      # C++ 模组在 macOS 上编不了（32 位 MSVC），构建时取最近一次发布流程的 artifact rockoon-io（scripts/fetch-bmodp.mjs），
       # 所以不需要子模块
       - uses: actions/checkout@v4
 
@@ -36,7 +36,7 @@ jobs:
           workspaces: "./src-tauri -> target"
           cache-on-failure: true
 
-      # fetch-bmodp 遇到旧 release（没有单独的 RockoonIO.bmodp 资产）时要用 7-Zip 解 NSIS 安装包
+      # artifact 过期时 fetch-bmodp 退回从 2.8.13 的 NSIS 安装包里解，需要 7-Zip
       - name: install 7-Zip
         run: brew install sevenzip
 

@@ -108,14 +108,12 @@ jobs:
       # 改名后作为独立资产上传。它没有安装器，自更新读 portable.json（Rust commands/portable_update.rs），
       # 不进 latest.json —— 那份是更新插件的，进去了只会把单文件版换成安装版。
       # 同一份清单再以 lite.json 上传一次：2.8.11 ~ 2.8.13 的 lite 版读的是这个名字，借此升级到单文件版。
-      # RockoonIO.bmodp 也单独上传一份：macOS 构建（scripts/fetch-bmodp.mjs）从这里取。
-      - name: 收集单文件版与内置模组
+      - name: 收集单文件版
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p dist-portable
           cp src-tauri/target/release/rockoon.exe "dist-portable/rockoon_${VERSION}_x64-portable.exe"
-          cp src-tauri/resources/builtin-mods/RockoonIO.bmodp dist-portable/RockoonIO.bmodp
           node -e '
             const fs = require("fs");
             const path = require("path");
@@ -142,14 +140,21 @@ jobs:
           name: rockoon-portable
           path: dist-portable/*.exe
 
+      # macOS 编不了 32 位的 RockoonIO.bmodp：经本次运行的 artifact 交给 publish-macos，不进 release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rockoon-io
+          path: src-tauri/resources/builtin-mods/RockoonIO.bmodp
+          if-no-files-found: error
+
       # 先传 exe 再传清单：不然已经在用单文件版的人会看到一个指向还不存在的资产的清单
-      - name: 上传单文件版、内置模组与更新清单
+      - name: 上传单文件版与更新清单
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          gh release upload "rockoon-v$VERSION" "dist-portable/rockoon_${VERSION}_x64-portable.exe" dist-portable/RockoonIO.bmodp --clobber
+          gh release upload "rockoon-v$VERSION" "dist-portable/rockoon_${VERSION}_x64-portable.exe" --clobber
           gh release upload "rockoon-v$VERSION" dist-portable/portable.json dist-portable/lite.json --clobber
           gh release view "rockoon-v$VERSION" --json assets --jq '.assets[].name'
 
@@ -185,17 +190,22 @@ jobs:
   # 不走 tauri-action —— 它会在每个 job 各生成一份 latest.json 互相覆盖；
   # macOS 的更新包由本 job 手动签名上传，darwin 条目由本 job 合并进那份 latest.json。
   #
-  # 必须在 publish-windows 之后跑（needs）：fetch-bmodp 要取**同版本** release 里的
-  # RockoonIO.bmodp 资产，release 不存在时它会退回上一次的 latest 版本。
+  # 必须在 publish-windows 之后跑（needs）：要用它这次编好的 RockoonIO.bmodp（artifact `rockoon-io`），
+  # 并且要往它建好的 release 里补 dmg。
   publish-macos:
     needs: publish-windows
     permissions:
       contents: write
     runs-on: macos-latest # Apple 芯片
     steps:
-      # C++ 模组在 macOS 上编不了（32 位 MSVC），构建时取 Windows job 上传的 RockoonIO.bmodp
-      # （scripts/fetch-bmodp.mjs），所以不需要子模块
+      # C++ 模组在 macOS 上编不了（32 位 MSVC），用 Windows job 编好的那份，所以不需要子模块
       - uses: actions/checkout@v4
+
+      # 放到 build.rs 嵌入的位置；文件已在，beforeBuildCommand 里的 fetch:bmodp 会直接跳过
+      - uses: actions/download-artifact@v4
+        with:
+          name: rockoon-io
+          path: src-tauri/resources/builtin-mods
 
       - name: setup pnpm
         uses: pnpm/action-setup@v4
@@ -234,7 +244,7 @@ jobs:
 
       # CI=true（Actions 默认就有）让 tauri 跳过 Finder 摆 DMG 窗口那一步。
       # 构建前会跑 fetch:bmodp / fetch:wine（tauri.macos.conf.json）：Wine 打进包里，玩家那边不用再下载；
-      # fetch:bmodp 取本版本 release 里的 RockoonIO.bmodp（build.rs 把它嵌进可执行文件）。
+      # RockoonIO.bmodp 已由上面的 artifact 放好（build.rs 把它嵌进可执行文件），fetch:bmodp 会跳过。
       - name: build
         env:
           GITHUB_TOKEN: ${{ github.token }}

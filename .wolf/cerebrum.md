@@ -44,6 +44,8 @@
 
 ## Do-Not-Repeat
 
+- [2026-12-01] `git add` 的路径列表里只要有一个不存在的路径（比如已经 git rm 掉的文件），整条命令失败、什么都不加——2.8.14 因此先推了一个只有删除的半截提交（CI 已取消，补提交 750e038）。提交前一律 `git status` / `git show --stat` 核对，再推 release。
+
 - [2026-12-01] PowerShell 写文件的辅助函数里别让 scriptblock 返回「匹配片段」当整份内容——曾把 fs.rs 整个覆盖成一个函数（git checkout 救回）。用 scratchpad/scripts/edit.ps1 的 Set-FileText（找不到锚点就报错）。
 
 - [2026-12-01] 别对目录整体跑 prettier / 对 lib.rs 跑 rustfmt（会顺着 mod 格式化全部 Rust 文件、并把 CRLF 改成 LF，git status 冒出几十个只改了换行的文件）；只格式化自己改过的文件，事后用 git status（不是 git diff）核对。PowerShell 里别把函数命名为 `R`（是 Invoke-History 的别名）。
