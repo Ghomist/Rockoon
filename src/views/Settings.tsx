@@ -106,9 +106,7 @@ export default function Settings() {
   const { start: installGame, optionsDialog: gameOptions } =
     useVanillaInstall();
 
-  /** lite 版没内置原版游戏包，就没有「安装新游戏」这一项 */
-  const bundledGame = useCapabilitiesStore(s => s.bundledGame);
-  /** 能不能升级：标准版靠更新插件（selfUpdate），lite 靠换自己的 exe（portableUpdate） */
+  /** 能不能升级：安装版靠更新插件（selfUpdate），单文件版靠换自己的 exe（portableUpdate） */
   const selfUpdate = useCapabilitiesStore(s => s.selfUpdate);
   const portableUpdate = useCapabilitiesStore(s => s.portableUpdate);
   const canUpdate = selfUpdate || portableUpdate;
@@ -118,21 +116,16 @@ export default function Settings() {
       label: t("settings.instance.change"),
       onClick: () => void changeInstanceFolder()
     },
-    // lite 版（无内置原版游戏包）不提供「安装新游戏」：它需要包里那份压缩档
-    ...(bundledGame
-      ? [
-          {
-            type: "button" as const,
-            label: t("settings.instance.installGame"),
-            tip: t("settings.instance.installGameTip"),
-            onClick: () => void installGame()
-          }
-        ]
-      : [])
+    {
+      type: "button",
+      label: t("settings.instance.installGame"),
+      tip: t("settings.instance.installGameTip"),
+      onClick: () => void installGame()
+    }
   ];
 
   const basicSchema: (Schema & SchemaItem)[] = [
-    // 能不能升级：标准版有更新源，lite 自己换 exe；都没有就不显示
+    // 能不能升级：安装版有更新源，单文件版自己换 exe；都没有就不显示
     ...(canUpdate
       ? [
           {

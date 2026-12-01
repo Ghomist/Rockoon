@@ -72,9 +72,8 @@ if (!isTasWindow) {
     });
   }
 
-  // Background update check.（上游只发布 Windows 版：macOS 移植版没有更新源，不自动检查；
-  // lite 版没有更新插件、但能换掉自己的 exe（portableUpdate）—— 它在 initStores 里异步问后端，
-  // 所以延迟到点再判一次）
+  // Background update check（macOS 移植版不自动检查）。安装版走更新插件，单文件版换掉自己的 exe
+  // （portableUpdate）；是哪一种在 initStores 里异步问后端，所以延迟到点再判一次。
   if (!isMac) {
     setTimeout(() => {
       const { selfUpdate, portableUpdate } = useCapabilitiesStore.getState();

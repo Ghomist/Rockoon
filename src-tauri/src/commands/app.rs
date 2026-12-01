@@ -2,7 +2,7 @@ use crate::common::exception::{RcError, RcResult, RcResultWith};
 use crate::common::webview_memory;
 use log::{log, log_enabled, Level};
 use sha2::{Digest, Sha256};
-use tauri::{command, AppHandle, Manager, Runtime, WebviewWindow, Window};
+use tauri::{command, AppHandle, Runtime, WebviewWindow, Window};
 
 // 同步 command 跑在主线程：日志写 stderr 也算 IO，走 async 免得卡界面
 #[command(async)]
@@ -160,53 +160,37 @@ pub fn app_dir() -> RcResultWith<String> {
     Ok(dir.to_string_lossy().to_string())
 }
 
-/// 这份产物带了什么内置资源 / 能力。
+/// 这份产物怎么升级。
 ///
-/// lite 构建（`src-tauri/tauri.lite.conf.json`）不打包原版游戏包、也不参与自更新，前端据此
-/// 把用不了的入口藏掉（安装原版游戏 / 恢复原版素材 / 启动前的素材校验 / 检更新）。
-/// 靠**文件在不在、配置怎么写**判断，而不是编译期 feature —— 同一份代码出两种产物，逻辑只有一条。
+/// 安装版与单文件版是**同一次构建产出的同一个 exe**：NSIS 安装包把它装进安装目录，并在旁边
+/// 写一个 `uninstall.exe`；单文件版就是这个 exe 本身（发布时改名为 `*-portable.exe`）。
+/// 所以运行时靠「exe 旁边有没有 `uninstall.exe`」区分，不需要第二份 tauri 配置。
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capabilities {
-    /// 有没有内置的原版游戏包（「安装原版游戏」靠它；lite 版没有）
-    bundled_game: bool,
-    /// 能不能校验 / 一键恢复原版素材：看内嵌的关卡包（`resources/vanilla/levels.br`）
-    /// 在不在 —— 标准版和 lite 版都嵌了它，所以两边都是 true，只有开发构建忘了打包才 false
-    vanilla_restore: bool,
-    /// 能不能用更新插件自更新（看 `plugins.updater.endpoints` 里有没有地址；lite 版是空数组）
+    /// 用更新插件升级（安装版；macOS 的 .app 也走它）
     self_update: bool,
-    /// 能不能**换掉自己的 exe** 来升级（lite 版：没有安装器，自己下载 + 改名 + 重启）
+    /// 换掉自己的 exe 来升级（单文件版，见 `commands/portable_update.rs`）
     portable_update: bool,
 }
 
+/// 是不是单文件版：Windows 的 release 构建，且 exe 旁边没有 NSIS 写的 `uninstall.exe`。
+/// 开发构建一律当安装版，免得自更新去替换 `target/debug` 里的 exe。
+pub fn is_portable() -> bool {
+    if !cfg!(windows) || cfg!(debug_assertions) {
+        return false;
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| !dir.join("uninstall.exe").exists()))
+        .unwrap_or(false)
+}
+
 #[command(async)]
-pub fn capabilities<R: Runtime>(app: AppHandle<R>) -> Capabilities {
-    let bundled_game = app
-        .path()
-        .resolve(
-            crate::commands::game::GAME_ARCHIVE_REL,
-            tauri::path::BaseDirectory::Resource,
-        )
-        .map(|path| path.is_file())
-        .unwrap_or(false);
-
-    // 自更新靠 plugins.updater.endpoints：lite 版把它写成空数组（标准版的 latest.json
-    // 里也没有 lite 的条目，装了只会把人换成标准版）。
-    let self_update = app
-        .config()
-        .plugins
-        .0
-        .get("updater")
-        .and_then(|updater| updater.get("endpoints"))
-        .and_then(|endpoints| endpoints.as_array())
-        .map(|endpoints| !endpoints.is_empty())
-        .unwrap_or(true);
-
+pub fn capabilities() -> Capabilities {
+    let portable = is_portable();
     Capabilities {
-        bundled_game,
-        // lite 没有安装器，所以「能不能升级」拆成两种：装包装的（更新插件）和换自己的（portable）
-        portable_update: !self_update,
-        vanilla_restore: crate::common::assets::VANILLA_LEVELS.is_some(),
-        self_update,
+        self_update: !portable,
+        portable_update: portable,
     }
 }

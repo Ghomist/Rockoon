@@ -67,8 +67,7 @@ export const initStores = async (): Promise<void> => {
     // 1b. 下载代理：Rust 那边只存内存，启动时推一次，之后跟着 pref 变。
     initDownloadProxy();
 
-    // 2. 先问后端这份产物带没带内置游戏包（lite 版没有）—— 它决定几个入口显不显示，
-    //    要赶在 booted 之前问完，否则会先闪一下用不了的按钮。
+    // 2. 先问后端这份产物是安装版还是单文件版（决定自更新走哪条路），赶在 booted 之前问完。
     await useCapabilitiesStore.getState().load();
 
     // 3. Load single instance + profiles。

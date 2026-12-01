@@ -1,6 +1,6 @@
 //! WebView2 运行时检查（只有 Windows 有意义）。
 //!
-//! 标准版的 NSIS 安装包会把 WebView2 一起装上（Tauri 的 `webviewInstallMode`），lite 版是
+//! 安装版的 NSIS 安装包会把 WebView2 一起装上（Tauri 的 `webviewInstallMode`），单文件版是
 //! **单个 portable exe**、没有安装器：机器上没有运行时的话，窗口根本创建不出来，进程一闪
 //! 就没了 —— 用户看到的是「双击没反应」。所以在建窗口之前先查一次，缺了就弹个原生对话框，
 //! 顺手把下载页打开，而不是静默退出。

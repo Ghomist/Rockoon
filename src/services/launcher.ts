@@ -9,29 +9,26 @@ import {
   checkResourceUpdatesQuickly,
   unseenUpdates
 } from "@/services/resourceUpdates";
+import { LAUNCH_GROUPS, verifyVanilla } from "@/services/vanilla";
 import { ensureWineReady } from "@/services/wine";
 import { flushOptionsSave } from "@/stores";
 import { useAppStore } from "@/stores/app";
-import { useCapabilitiesStore } from "@/stores/capabilities";
 import { usePrefStore } from "@/stores/pref";
 import { dialog, message } from "@/utils/ui/feedback";
 import { isMac } from "@/utils/platform";
 import { join } from "@tauri-apps/api/path";
 
 /**
- * 启动前校验 `3D Entities` 里的原版 nmo：被换过 / 缺失就弹窗问用户。
+ * 启动前校验 `3D Entities` 里的原版 nmo（关卡 / 机关 / 核心组件）：被换过 / 缺失就弹窗问用户。
  * 返回 true = 可以继续启动。校验本身失败（读不了目录等）不拦启动。
- *
- * 校验靠**内嵌的关卡包**（`resources/vanilla/levels.br`，标准版与 lite 版都带）：
- * 包不在就校不了，别拦着用户开游戏。
+ * 材质 / 音效 / 天空盒常被玩家主动替换，不在这里拦，补丁页的原版素材卡片里能看到。
  */
 async function passVanillaCheck(instancePath: string): Promise<boolean> {
-  if (!useCapabilitiesStore.getState().vanillaRestore) return true;
   let mismatched: VanillaFileState[];
   try {
-    mismatched = await backend.vanilla.verifyLevels(instancePath);
+    mismatched = await verifyVanilla(instancePath, LAUNCH_GROUPS);
   } catch (e) {
-    console.warn("Vanilla level check failed:", e);
+    console.warn("Vanilla check failed:", e);
     return true;
   }
   if (mismatched.length === 0) return true;

@@ -574,3 +574,7 @@
 - `src/services/blinguist.ts` — BLinguist：查找 mod 文件、读写 ModLoader/Configs/BLinguist.cfg 的 Core.Enable/Language、从下载站（资源 id 24）安装 (~1200 tok)
 - `src/utils/activity.ts` — 主窗口前后台跟踪：useWindowActive() + <html data-idle>（styles.css 据此暂停所有 CSS 动画）(~400 tok)
 - `src-tauri/src/common/webview_memory.rs` — 窗口隐藏/最小化时 WebView2 SetMemoryUsageTargetLevel(Low)，回来调回 Normal (~500 tok)
+- `src-tauri/src/ballance/components.rs` — Player/BML/BML+ 识别与版本（PE VS_FIXEDFILEINFO），game_components 命令 (~2500 tok)
+- `src-tauri/src/commands/portable_update.rs` — 单文件版自更新（原 lite_update.rs，读 portable.json）
+- `src/services/vanilla.ts` — 原版素材分组 → 资源站资源 id，restoreVanillaGroup (~900 tok)
+- `src/views/components/VanillaAssets.tsx` — 补丁页原版素材卡片（按组校验 / 恢复）(~1800 tok)

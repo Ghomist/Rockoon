@@ -41,7 +41,7 @@ React Component → Store/Service → Backend Wrapper → Tauri Invoke → Rust 
 
 **Backend abstraction** (`src/backend/index.ts`): All Tauri `invoke()` calls are centralized here. The default export merges four groups — `common` (log, window show/hide/toggle, devtools), `ballance` (read/save options, launch config, mod config), `fs` (file ops, unzip, disable/enable, skybox analysis, install built-in mod), `process` (execute/kill/check) — plus the BRP helpers (`validateBrp`, `importBrp`, `startBrpImport`, `cancelBrpImport`). Import `backend` and call methods directly; **never use `invoke()` in components or stores**, and every new command must be added to `lib.rs`'s `generate_handler![]`.
 
-**Instance backend** (`src/backend/instance.ts`): Higher-level logic for detecting Ballance installations. `checkFiles()` walks `checklists` (`ballance` / `bml` / `bmlp` / `newPlayer`) to identify game files, detect mod loader type (BML/BMLPlus/none) and player type (original/new) — an array inside a checklist means "any of these files". Also produces default options and installs the built-in Rockoon mod.
+**Instance backend** (`src/backend/instance.ts`): Higher-level logic for detecting Ballance installations. A folder is a game when every entry of `GAME_FILES` exists; Player type (original/new), mod loader type (BML/BMLPlus/none) and their versions come from the Rust `game_components` command (`src-tauri/src/ballance/components.rs`, reads the PE version resource — never the file size). Also produces default options and installs the built-in Rockoon mod.
 
 **Stores** (`src/stores/`) — **zustand** (`create()`, `subscribeWithSelector` where selector subscriptions are needed):
 - `app.ts` — selected instance data + running process state
@@ -85,7 +85,7 @@ React Component → Store/Service → Backend Wrapper → Tauri Invoke → Rust 
 
 ### C++ Module (`src-bmodp/`)
 
-BMLPlus native module built via CMake + PowerShell (`build.ps1`), compiled 32-bit (`-A Win32`) because Ballance is a 32-bit game. Shipped as `RockoonIO.bmodp` under `src-tauri/resources/builtin-mods/` and auto-installed into game instances. Requires the `3rd-party/Virtools-SDK-2.1` submodule; the BMLPlus SDK is downloaded on first build.
+BMLPlus native module built via CMake + PowerShell (`build.ps1`), compiled 32-bit (`-A Win32`) because Ballance is a 32-bit game. The build output `src-tauri/resources/builtin-mods/RockoonIO.bmodp` is embedded into the executable by `build.rs` (not shipped as a resource, so the single-file build works) and auto-installed into game instances. Requires the `3rd-party/Virtools-SDK-2.1` submodule; the BMLPlus SDK is downloaded on first build.
 
 ## Key Patterns
 
@@ -94,6 +94,9 @@ BMLPlus native module built via CMake + PowerShell (`build.ps1`), compiled 32-bi
 - **Store persistence**: localStorage through `src/utils/storage.ts`; saves are debounced.
 - **File operations** always go through the Rust backend (security model) — no direct filesystem access from the frontend.
 - **Game files**: `Database.tdb` = game options/scores, `Options.ini` = mod config, `Player.exe` = game executable.
+- **No bundled game files**: the launcher ships no Player, no nmo and no game archive. Installing the game downloads `/game/download` from the resource hub; vanilla checks use only the embedded hash manifest and restore by installing hub packages (`src/services/vanilla.ts`).
+- **Installed vs single-file build**: one Windows build yields both the NSIS installer and `rockoon_<ver>_x64-portable.exe` (the raw `rockoon.exe`). `commands/app.rs` `is_portable()` tells them apart by the absence of NSIS's `uninstall.exe`; the single-file build self-updates via `portable.json` (`commands/portable_update.rs`). There is no separate tauri config for it.
+- **Release notes** (`release-notes/<ver>.md`) must be written in formal written Chinese — see AGENTS.md「更新日志写作规范」.
 
 ## Important Gotchas
 
@@ -112,10 +115,10 @@ BMLPlus native module built via CMake + PowerShell (`build.ps1`), compiled 32-bi
 - Games start through `src-tauri/resources-macos/wine/BallanceLauncher.exe` (source `src-launcher/launch.c`, rebuild with `pnpm build:launcher`, needs zig): under Rosetta 2 the 32→64-bit far jump in Wine's wow64cpu occasionally doesn't switch modes and Player's Direct3D init dies ("No render driver found" or a lingering process). The launcher waits for the game window (stable 5 s) and retries up to 8 times; `process::wait_for_launcher` waits for it, then picks the surviving Player.exe pid.
 - `ballance/input_fix.rs` (non-Windows only) patches the stock `Managers/Dx5InputManager.dll` before each macOS launch (key-repeat bug once uptime mod 49.7 days > 24.8 days; Macs rarely reboot). Only the known original hash is touched; `.orig` is kept.
 - Frontend gate: `services/wine.ts` (`ensureWineReady` before every launch: offers a one-click Rosetta 2 install, extracts the bundled Wine as a `wine` task if needed, initializes the prefix); `services/launcher.ts` shows a "starting" toast and blocks double launches on macOS while `execute` waits. Platform checks use `isMac` from `utils/platform.ts`.
-- Keep macOS-only payload out of `src-tauri/resources/` (the Windows bundle globs it); `resources-macos/` is only listed in `tauri.macos.conf.json`.
+- macOS-only payload lives in `src-tauri/resources-macos/`, which only `tauri.macos.conf.json` bundles (the Windows build bundles no resources at all).
 - Not on macOS: TAS editor (Win32 window embedding + shared memory), `process::execute`/`check` native fast paths.
 - **Self-update works on both platforms.** `tauri.macos.conf.json` sets `createUpdaterArtifacts: true`, so the mac build emits `rockoon.app.tar.gz` + `.sig` (signed with the same `TAURI_PRIVATE_KEY` as Windows); `publish-macos` uploads them and merges `darwin-aarch64` / `darwin-x86_64` (both → that one universal tarball) into the `latest.json` written by `publish-windows`. `plugin-updater` on macOS only swaps the `.app` in place and **does not restart the process**, so `services/updater.ts` calls `backend.restartApp()` (Rust `restart_app` → `AppHandle::restart()`) after a successful install; on Windows the plugin already restarts itself.
-- `tauri.macos.conf.json` swaps the custom title bar for native traffic lights and builds `app`/`dmg`; `RockoonIO.bmodp` comes prebuilt from the Windows release (`pnpm fetch:bmodp`, needs `brew install sevenzip`). That release must already exist for the version being built, which is why `publish-macos` has `needs: publish-windows`.
+- `tauri.macos.conf.json` swaps the custom title bar for native traffic lights and builds `app`/`dmg`; `RockoonIO.bmodp` comes prebuilt from the Windows release (`pnpm fetch:bmodp` downloads the `RockoonIO.bmodp` release asset; releases up to 2.8.13 need `brew install sevenzip` to extract it from the installer). That release must already exist for the version being built, which is why `publish-macos` has `needs: publish-windows`.
 - Build: `pnpm tauri build --target universal-apple-darwin` (needs both Rust targets; `CI=true` skips the Finder-scripted DMG layout, which needs Automation permission).
 
 ## Code Style

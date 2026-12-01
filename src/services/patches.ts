@@ -151,33 +151,54 @@ async function removePatchRecordEntry(
   }
 }
 
+/** 文件里读出的版本（`0.3.14`）写成下载站 tag 的样式（BML+ / 新 Player 的 tag 带 `v`，BML 不带） */
+function asTag(version: string, component: PatchComponent): string {
+  return component.latest?.startsWith("v") ? `v${version}` : version;
+}
+
 /**
  * 这个游戏里装了没装某个补丁？
- * - null：没装（校验文件不在）
- * - ""：装了，但版本未知（不是 Rockoon 装的，或下载站标注不跟踪版本）
- * - 其他：Rockoon 装的版本号（优先读游戏目录里的记录，老配置只作兼容）
+ * - null：没装（校验文件不在，或加载器被禁用了）
+ * - ""：装了，但版本未知
+ * - 其他：版本号，写成下载站 tag 的样式，可以直接和 `component.latest` 比
+ *
+ * 新 Player / BML / BML+ 的版本读自文件自带的版本信息（Rust `game_components`），
+ * 手动装的也认得出来；读不出时才退回游戏目录里的安装记录（老版本启动器写的）。
  */
 export async function detectInstalled(
   component: PatchComponent,
   instancePath: string
 ): Promise<string | null> {
-  // 新 Player：两种构建产出的文件一样，磁盘上只有「装了 / 没装」两种状态
-  if (isPlayerPatch(component.key)) {
-    if (!(await detectPlayer(instancePath))) return null;
-    // 两种构建的本质是同一个补丁：记录里哪个 player key 有值都算数
-    const record = await readPatchRecord(instancePath);
-    const tag = PLAYER_KEYS.map(key => record[key]?.tag).find(value =>
-      Boolean(value)
-    );
-    return tag ?? installedPlayerVersion() ?? "";
+  const record = await readPatchRecord(instancePath);
+  const recorded = (key: string) =>
+    record[key]?.tag ?? installedVersion(key) ?? "";
+
+  if (isPlayerPatch(component.key) || component.key in LOADER_OF) {
+    const found = await backend.gameComponents(instancePath);
+    if (isPlayerPatch(component.key)) {
+      if (!found.player.newPlayer) return null;
+      if (found.player.version) return asTag(found.player.version, component);
+      // 两种构建的本质是同一个补丁：记录里哪个 player key 有值都算数
+      return PLAYER_KEYS.map(recorded).find(Boolean) ?? "";
+    }
+    const loader = found[LOADER_OF[component.key]];
+    if (!loader?.enabled) return null;
+    return loader.version
+      ? asTag(loader.version, component)
+      : recorded(component.key);
   }
+
   const dir = await patchTargetDir(component, instancePath);
   if (!(await backend.exists(await join(dir, component.marker)))) return null;
-  // 版本读不出来的补丁只回答装了没装，避免展示一个跨游戏目录串来的假版本号
   if (component.track_version === false) return "";
-  const record = await readPatchRecord(instancePath);
-  return record[component.key]?.tag ?? installedVersion(component.key) ?? "";
+  return recorded(component.key);
 }
+
+/** 补丁 key → `game_components` 里对应的加载器 */
+const LOADER_OF: Record<string, "bml" | "bmlp"> = {
+  bml: "bml",
+  bmlplus: "bmlp"
+};
 
 /**
  * 安装 / 更新 / 回退到指定版本（version 为空表示装最新版）。
@@ -388,8 +409,7 @@ export function isSecondaryPlayer(key: string): boolean {
  */
 export async function detectPlayer(instancePath: string): Promise<boolean> {
   try {
-    const exe = await join(instancePath, "Bin", "Player.exe");
-    return (await backend.playerInfo(exe)).newPlayer;
+    return (await backend.gameComponents(instancePath)).player.newPlayer;
   } catch {
     return false;
   }
@@ -503,8 +523,6 @@ export async function checkPatchUpdates(
     if (!component.package_id || !component.latest) continue;
     // 两种 Player 构建是同一个补丁，只按主构建提示一次
     if (isSecondaryPlayer(component.key)) continue;
-    // 下载站标注不跟踪版本的补丁（BML）不可能判断是否落后，直接不提醒
-    if (component.track_version === false) continue;
     const installed = await detectInstalled(component, instancePath);
     if (installed === null) continue; // 没装过 → 不提示
     if (installed === "") continue; // 装了但版本未知（手动解压）→ 不提示

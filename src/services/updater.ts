@@ -7,7 +7,7 @@ import { useCapabilitiesStore } from "@/stores/capabilities";
 import { dialog, message } from "@/utils/ui/feedback";
 import { t } from "@/i18n";
 import { isMac } from "@/utils/platform";
-import backend, { type LiteUpdate } from "@/backend";
+import backend, { type PortableUpdate } from "@/backend";
 /**
  * 启动器自更新（下载 + 安装新版本）。
  *
@@ -31,8 +31,8 @@ export async function checkForUpdate(
   options: { silent?: boolean } = {}
 ): Promise<void> {
   // 两种产物两种升级路径，界面表现一样（starts/downloads 都在「下载任务」页）：
-  // - 标准版：带安装器 → 更新插件（npm 包 @tauri-apps/plugin-updater）
-  // - lite（portable）：没有安装器 → 自己下载新 exe、改名顶掉自己、重启（Rust lite_update）
+  // - 安装版：带安装器 → 更新插件（npm 包 @tauri-apps/plugin-updater）
+  // - 单文件版：没有安装器 → 自己下载新 exe、改名顶掉自己、重启（Rust portable_update）
   const { selfUpdate, portableUpdate } = useCapabilitiesStore.getState();
   if (!selfUpdate) {
     if (portableUpdate) await checkPortableUpdate(options);
@@ -133,11 +133,11 @@ async function downloadAndInstall(update: Update): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// lite（portable）版：没有安装器，也没有更新插件
+// 单文件版：没有安装器，用不了更新插件
 // ---------------------------------------------------------------------------
 
 /**
- * 清单在 release 的 `lite.json`（publish-lite job 生成）：版本、地址、sha256、
+ * 清单在 release 的 `portable.json`（publish-windows job 生成）：版本、地址、sha256、
  * 更新日志。下载 + 校验 + 改名顶掉自己全部在 Rust 里做（新进程由它拉起来），
  * 前端只负责：检查 → 问一句 → 登记一个下载任务 → 听进度。
  */
@@ -145,19 +145,19 @@ async function checkPortableUpdate(
   options: { silent?: boolean } = {}
 ): Promise<void> {
   try {
-    const update = await backend.liteUpdateCheck();
+    const update = await backend.portableUpdateCheck();
     if (update) {
       showPortableUpdateDialog(update);
     } else if (!options.silent) {
       message.success(t("settings.noUpdate"));
     }
   } catch (e) {
-    console.warn("Lite update check failed:", e);
+    console.warn("Portable update check failed:", e);
     if (!options.silent) message.error(t("updater.error"));
   }
 }
 
-function showPortableUpdateDialog(update: LiteUpdate): void {
+function showPortableUpdateDialog(update: PortableUpdate): void {
   let started = false;
   const content = update.notes
     ? updateNotesContent(update.version, update.notes)
@@ -178,7 +178,9 @@ function showPortableUpdateDialog(update: LiteUpdate): void {
   });
 }
 
-async function downloadAndInstallPortable(update: LiteUpdate): Promise<void> {
+async function downloadAndInstallPortable(
+  update: PortableUpdate
+): Promise<void> {
   const downloads = useDownloadsStore.getState();
   const { task, duplicate } = downloads.begin({
     id: `update-${++taskSeq}`,
@@ -193,7 +195,7 @@ async function downloadAndInstallPortable(update: LiteUpdate): Promise<void> {
   const id = task.id;
   // 进度事件在 invoke 之前就开始听了：下载可能很短，别让首批事件漏掉
   const unlisten = await listen<{ downloaded: number; total: number }>(
-    "lite-update:progress",
+    "portable-update:progress",
     event => {
       const { downloaded, total } = event.payload;
       downloads.progress(id, downloaded, total);
@@ -202,11 +204,11 @@ async function downloadAndInstallPortable(update: LiteUpdate): Promise<void> {
 
   try {
     // 成功时不会返回：Rust 会把进程自己退掉，然后拉起改名后的新 exe
-    await backend.liteUpdateInstall(update.version);
+    await backend.portableUpdateInstall(update.version);
     // 能走到这里的只有「下完但没换成功」之前主动返回的情况
     downloads.succeed(id);
   } catch (e) {
-    console.error("Lite update install failed:", e);
+    console.error("Portable update install failed:", e);
     downloads.fail(id, t("updater.error"));
     message.error(t("updater.error"));
   } finally {

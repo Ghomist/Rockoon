@@ -47,9 +47,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-`tauri dev` / `tauri build` 会先跑 `pnpm fetch:game`：从下载站取一份完整的原版游戏包
-（约 65MB）放到 `src-tauri/resources/game/`，打包进安装包，玩家安装原版游戏时就不用联网。
-这个文件不进 git，取过一次之后会复用；想强制重下用 `pnpm fetch:game --force`。
+启动器不内置任何游戏文件：玩家安装原版游戏时从资源站下载，原版素材校验只用内置的 hash 清单。
 
 也支持仅启动 vite（前端调试）：
 

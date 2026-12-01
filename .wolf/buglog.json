@@ -1379,6 +1379,18 @@
       "related_bugs": [],
       "occurrences": 1,
       "last_seen": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "bug-088",
+      "timestamp": "2026-12-01T14:00:00.000Z",
+      "error_message": "tauri-build: glob pattern resources/builtin-mods/* path not found",
+      "file": "src-tauri/tauri.conf.json",
+      "root_cause": "bundle.resources 改成只打包 builtin-mods 后，没跑 C++ 构建的环境里 glob 匹配不到文件，tauri-build 直接失败",
+      "fix": "bundle.resources 去掉；RockoonIO.bmodp 只靠 build.rs 嵌进 exe，install_rockoon_mod 只用嵌入的那份；macOS 构建改为下载 release 里单独上传的 RockoonIO.bmodp",
+      "tags": ["tauri", "resources", "build", "portable"],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-01T14:00:00.000Z"
     }
   ]
 }

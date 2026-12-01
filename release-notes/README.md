@@ -4,15 +4,16 @@
 （见 `.github/workflows/release.yml` 的「读更新日志」步骤）。版本号必须和
 `src-tauri/tauri.conf.json` 里的 `version` 完全一致 —— 文件名就是版本号。
 
-同一个 release 里会发**两个产物**：标准版（`rockoon_<版本>_x64-setup.exe`，内嵌原版游戏包）和
-纯启动器版（`Rockoon Lite_<版本>_x64-setup.exe`）。两者版本号永远一致（lite 配置不写 `version`，
-继承主配置），所以**只写一份日志**：两份产物共有的改动正常写，只影响其中一个的就在条目里点明
-（如「lite 版：…」）。`package.json` 的版本号用 `pnpm version:sync` 对齐，CI 的 `pnpm version:check`
-不一致会直接拒发。
-为什么要强制：这份文件会变成两处的正文 ——
+同一个 release 里会发安装版（`rockoon_<版本>_x64-setup.exe`）、单文件版（`rockoon_<版本>_x64-portable.exe`）
+和 macOS 版，版本号永远一致，所以**只写一份日志**：只影响其中一种的改动在条目里点明（如「单文件版：…」）。
+`package.json` 的版本号用 `pnpm version:sync` 对齐，CI 的 `pnpm version:check` 不一致会直接拒发。
+为什么要强制：这份文件会变成三处的正文 ——
 
 1. GitHub release 的正文；
-2. release 里 `latest.json` 的 `notes` → 下载站镜像原样透传 → **启动器「发现新版本」弹窗里显示的更新内容**。
+2. release 里 `latest.json` 的 `notes` → 下载站镜像原样透传 → **启动器「发现新版本」弹窗里显示的更新内容**；
+3. 单文件版的 `portable.json` 的 `notes`（同样显示在更新弹窗里）。
+
+措辞规范（书面语、不写实现细节等）见仓库根目录的 `AGENTS.md`「更新日志写作规范」。
 
 ## 格式
 

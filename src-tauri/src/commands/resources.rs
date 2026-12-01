@@ -43,7 +43,7 @@ fn matches_ext(path: &Path, exts: &[&str]) -> bool {
     exts.iter().any(|ext| name.ends_with(ext))
 }
 
-fn sha256_of(path: &Path) -> std::io::Result<String> {
+pub fn sha256_of(path: &Path) -> std::io::Result<String> {
     let mut file = fs::File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 256 * 1024];

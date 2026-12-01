@@ -31,9 +31,9 @@ pub fn run() {
                 let _ = app.deep_link().register_all();
             }
 
-            // lite（portable）版升级过自己之后，旁边会留一份 <exe>.old：
+            // 单文件版升级过自己之后，旁边会留一份 <exe>.old：
             // 那次改名发生在旧进程还在跑的时候，唯一能删它的时机就是下一次启动开局。
-            std::thread::spawn(commands::lite_update::cleanup_old_exe);
+            std::thread::spawn(commands::portable_update::cleanup_old_exe);
             Ok(())
         })
         // 最小化 / 还原：Resized 时看一眼是不是最小化了（common/webview_memory.rs）
@@ -93,14 +93,13 @@ pub fn run() {
             commands::frame_limit::game_frame_limit,
             commands::game::start_game_install,
             commands::game::start_patch_install,
-            commands::lite_update::lite_update_check,
-            commands::lite_update::lite_update_install,
+            commands::portable_update::portable_update_check,
+            commands::portable_update::portable_update_install,
             commands::game::cancel_game_install,
             commands::network::set_network_config,
             commands::network::test_network_config,
             commands::resources::hash_instance_resources,
-            commands::vanilla::verify_vanilla_levels,
-            commands::vanilla::restore_vanilla_levels,
+            commands::vanilla::verify_vanilla,
             commands::blender::blender_find,
             commands::blender::blender_probe,
             commands::blender::blender_configure_bbp,
@@ -119,7 +118,7 @@ pub fn run() {
             commands::ballance::save_launch_config,
             commands::ballance::read_mod_config,
             commands::ballance::save_mod_config,
-            commands::ballance::player_info,
+            commands::ballance::game_components,
             commands::brp::validate_brp,
             commands::brp::import_brp,
             commands::brp::start_brp_import,

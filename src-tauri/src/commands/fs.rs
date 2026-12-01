@@ -2,7 +2,6 @@ use crate::common::exception::{RcError, RcResult, RcResultWith};
 use log::info;
 use regex::Regex;
 use std::{fs, path, process};
-use tauri::path::BaseDirectory;
 use tauri::{command, AppHandle, Manager};
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -311,38 +310,24 @@ pub fn get_temp_dir() -> RcResultWith<String> {
 }
 
 #[command(async)]
-pub fn install_rockoon_mod(app: AppHandle, path: String) -> RcResult {
-    // 标准版把 bmodp 当普通资源文件打包（`bundle.resources`）；lite 版是单个 portable exe，
-    // 旁边没有 resources 目录，那份字节在编译时就嵌进了可执行文件（`src/common/assets.rs`）。
-    let mod_path = app.path().resolve(
-        "resources/builtin-mods/RockoonIO.bmodp",
-        BaseDirectory::Resource,
-    )?;
+pub fn install_rockoon_mod(path: String) -> RcResult {
+    // 内置模组编译时就嵌进了可执行文件（`src/common/assets.rs`），安装版和单文件版是同一份
+    let bytes = crate::common::assets::BUILTIN_MOD.ok_or_else(|| {
+        RcError::Other(
+            "这个构建里没有嵌入内置模组 RockoonIO.bmodp（构建前没跑 pnpm build:bmodp）".to_string(),
+        )
+    })?;
 
     // 全新的原版游戏目录里没有 ModLoader/Mods（那是 BML 装的时候才建的），
-    // fs::copy / fs::write 不会自己建父目录 —— 少了这段就会静默失败（io error 3）。
+    // fs::write 不会自己建父目录 —— 少了这段就会静默失败（io error 3）。
     if let Some(parent) = path::Path::new(&path).parent() {
         if !parent.exists() {
             fs::create_dir_all(parent)?;
         }
     }
 
-    info!(
-        "Instance 'RockoonIO.bmodp' to {:?} (source: {:?})",
-        &path, &mod_path
-    );
-
-    if mod_path.is_file() {
-        fs::copy(&mod_path, &path)?;
-    } else if let Some(bytes) = crate::common::assets::BUILTIN_MOD {
-        fs::write(&path, bytes)?;
-    } else {
-        return Err(RcError::Other(format!(
-            "找不到内置模组 RockoonIO.bmodp：资源文件不存在（{:?}），可执行文件里也没有嵌入",
-            &mod_path
-        )));
-    }
-
+    info!("Install 'RockoonIO.bmodp' to {:?}", path);
+    fs::write(&path, bytes)?;
     Ok(())
 }
 

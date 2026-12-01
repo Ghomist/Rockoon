@@ -8,6 +8,7 @@ import { useAppStore } from "@/stores/app";
 import { useDownloadsStore } from "@/stores/downloads";
 import { usePrefStore } from "@/stores/pref";
 import { useProfilesStore } from "@/stores/profiles";
+import { hubFetch, hubUrl } from "@/services/hub";
 import { fetchPatches, installPatchAsTask } from "@/services/patches";
 import { installWineIfMissing } from "@/services/wine";
 import { message } from "@/utils/ui/feedback";
@@ -45,6 +46,21 @@ const PATCH_ORDER: { flag: keyof PatchChoice; key: string }[] = [
  * 选安装目录：只允许空文件夹（装进已有文件的目录会和原有文件混在一起，
  * 覆盖掉别的游戏或个人文件）。选到非空目录就提示并重新弹出选择框，取消返回 null。
  */
+/**
+ * 下载站上原版游戏包的 sha256（`/game/info`），交给后端下完核对。
+ * 读不到（站点暂时连不上 info 接口）就返回 null：下载本身还会再试一次，校验只是少一道。
+ */
+async function fetchGameSha256(): Promise<string | null> {
+  try {
+    const res = await hubFetch("/game/info");
+    const info = (await res.json()) as { sha256?: unknown };
+    return typeof info.sha256 === "string" ? info.sha256 : null;
+  } catch (e) {
+    console.warn("Reading /game/info failed:", e);
+    return null;
+  }
+}
+
 async function pickEmptyFolder(): Promise<string | null> {
   for (;;) {
     const folder = await browseDir({
@@ -83,10 +99,10 @@ let taskSeq = 0;
 
 /**
  * 「安装原版游戏」流程：先问要不要顺带装补丁（默认 新 Player + BML+）→ 选目标
- * 文件夹 → 解压启动器内置的原版游戏包（不用联网）→ 设为当前实例 → 按勾选依次安装补丁。
+ * 文件夹 → 从下载站下载原版游戏包并解压 → 设为当前实例 → 按勾选依次安装补丁。
  *
  * 首次引导（没有可用游戏时）和设置里「换文件夹 / 装新游戏」共用这一套；
- * 解压本身是「下载任务」页里的后台任务（见 stores/downloads），这里只在装完时弹一条
+ * 下载与解压是「下载任务」页里的后台任务（见 stores/downloads），这里只在装完时弹一条
  * 结果，optionsDialog 仍是补丁勾选弹窗。
  */
 export function useVanillaInstall(): {
@@ -108,7 +124,7 @@ export function useVanillaInstall(): {
   const run = async (folder: string, picked: PatchChoice) => {
     setBusy(true);
     let id = "";
-    // macOS：顺带把启动器自带的 Wine 解出来（另一个任务，不用联网；Windows 上什么都不做）
+    // macOS：顺带把启动器自带的 Wine 解出来（另一个任务；Windows 上什么都不做）
     void installWineIfMissing();
     try {
       const { task, duplicate } = useDownloadsStore.getState().begin({
@@ -121,18 +137,17 @@ export function useVanillaInstall(): {
         startedText: t("game.installing"),
         retry: () => void run(folder, picked)
       });
-      // 同一个目录已经在装了：不重复解压
+      // 同一个目录已经在装了：不重复下载
       if (duplicate) return;
       id = task.id;
-      // 内置包解压是纯本地操作，没有「连接 / 下载」阶段
-      useDownloadsStore.getState().update(id, { phase: "importing" });
+      useDownloadsStore.getState().update(id, { phase: "connecting" });
 
       const unlisten: (() => void)[] = [
         await listen<GameInstallProgress>("game-install:progress", e => {
           if (e.payload.id !== id) return;
           const downloads = useDownloadsStore.getState();
           downloads.progress(id, e.payload.downloaded, e.payload.total);
-          // progress() 默认把阶段标成 downloading；原版游戏是本地解压，得盖回 importing，
+          // progress() 默认把阶段标成 downloading；到了解压阶段得盖回 importing，
           // 顺手把按字节算的「速度」清掉（解压不是下载）
           if (e.payload.phase === "importing")
             downloads.update(id, { phase: "importing", speed: 0 });
@@ -151,8 +166,13 @@ export function useVanillaInstall(): {
           })
         );
 
-        const backendId = await backend.startInstall(folder);
-        // 任务 id 换成后端的，取消才能真的中断这次解压
+        // 游戏包从下载站下（启动器不内置）；sha256 读不到也照装，只是少一道校验
+        const backendId = await backend.startInstall(
+          hubUrl("/game/download"),
+          await fetchGameSha256(),
+          folder
+        );
+        // 任务 id 换成后端的，取消才能真的中断这次安装
         useDownloadsStore.getState().update(id, { id: backendId });
         id = backendId;
 

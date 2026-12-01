@@ -1,77 +1,21 @@
 import backend from "@/backend";
 import { join } from "@tauri-apps/api/path";
 
-type ChecklistDesc = {
-  name: string;
-  validator?: (file: { size: number }) => boolean;
+/** 认成 Ballance 游戏目录要有的文件 / 文件夹 */
+const GAME_FILES = [
+  "Bin/Player.exe",
+  "BuildingBlocks",
+  "3D Entities",
+  "base.cmo",
+  "Database.tdb"
+];
+
+const isGameFolder = async (baseFolder: string): Promise<boolean> => {
+  const found = await Promise.all(
+    GAME_FILES.map(async rel => backend.exists(await join(baseFolder, rel)))
+  );
+  return found.every(Boolean);
 };
-/** 检查清单 */
-const checklists: {
-  [key: string]: (string | string[] | ChecklistDesc | ChecklistDesc[])[];
-} = {
-  ballance: [
-    "Bin/Player.exe",
-    "BuildingBlocks/",
-    "3D Entities/",
-    "base.cmo",
-    "Database.tdb"
-  ],
-  bml: [
-    ["BuildingBlocks/BML.dll", "BuildingBlocks/BML.dll.disable"],
-    "ModLoader/"
-  ],
-  bmlp: [
-    ["BuildingBlocks/BMLPlus.dll", "BuildingBlocks/BMLPlus.dll.disable"],
-    "ModLoader/"
-  ]
-};
-type ChecklistType = keyof typeof checklists;
-
-/** 检查清单上的所有文件是否存在 */
-const checkFiles = async (
-  baseFolder: string,
-  checklist: ChecklistType
-): Promise<Set<string> | null> => {
-  const fileSet = new Set<string>();
-
-  // 校验函数
-  const check = async (target: string | ChecklistDesc) => {
-    let valid = true;
-    // 如果是字符串，统一转换为对象
-    if (typeof target === "string") target = { name: target };
-    // 检查文件是否存在
-    const file = await join(baseFolder, target.name);
-    valid = await backend.exists(file);
-    // 如果有校验器，执行校验
-    if (valid && target.validator) {
-      const size = await backend.size(file);
-      valid = target.validator({ size });
-    }
-    // 校验成功，添加到文件集合
-    if (valid) fileSet.add(target.name);
-    return valid;
-  };
-
-  // 执行校验
-  for (const target of checklists[checklist]) {
-    // 如果是数组，表示多个文件
-    if (Array.isArray(target)) {
-      // 检查多个文件，只要有一个存在即可
-      const results = await Promise.all(target.map(item => check(item)));
-      if (!results.some(x => x)) {
-        return null;
-      }
-    } else {
-      // 检查单个文件
-      if (!(await check(target))) {
-        return null;
-      }
-    }
-  }
-
-  return fileSet;
-};
-
 const defaultOptions = (): BallanceOptions => ({
   volume: 1,
   syncToScreen: false,
@@ -94,8 +38,7 @@ const defaultOptions = (): BallanceOptions => ({
 const getInstanceData = async (
   baseFolder: string
 ): Promise<InstanceData | null> => {
-  const ballanceFiles = await checkFiles(baseFolder, "ballance");
-  if (!ballanceFiles) return null;
+  if (!(await isGameFolder(baseFolder))) return null;
 
   const instance = { path: baseFolder } as InstanceData;
 
@@ -110,18 +53,16 @@ const getInstanceData = async (
     backend.saveOptions(tdbPath, instance.options);
   }
 
-  const bml = await checkFiles(baseFolder, "bml");
-  const bmlp = await checkFiles(baseFolder, "bmlp");
+  // Player / BML / BML+ 及版本都读自文件本身（Rust ballance/components.rs）
+  const { player, bml, bmlp } = await backend.gameComponents(baseFolder);
   // 两种加载器可能同时在（如 BML 已 .disable、BML+ 在用）：启用中的那个优先
-  const bmlOn = !!bml?.has("BuildingBlocks/BML.dll");
-  const bmlpOn = !!bmlp?.has("BuildingBlocks/BMLPlus.dll");
-  instance.modLoaderType =
-    bmlpOn || (!bmlOn && bmlp) ? "bmlp" : bml ? "bml" : "none";
-  instance.modLoaderEnabled = bmlOn || bmlpOn;
+  const loader = bmlp?.enabled || (!bml?.enabled && bmlp) ? bmlp : bml;
+  instance.modLoaderType = !loader ? "none" : loader === bmlp ? "bmlp" : "bml";
+  instance.modLoaderEnabled = !!(bml?.enabled || bmlp?.enabled);
+  instance.modLoaderVersion = loader?.version ?? undefined;
 
-  const playerExe = await join(baseFolder, "Bin", "Player.exe");
-  const player = await backend.playerInfo(playerExe);
   instance.playerType = player.newPlayer ? "new" : "original";
+  instance.playerVersion = player.version ?? undefined;
   instance.playerRenderOptions = player.renderOptions;
 
   return instance;

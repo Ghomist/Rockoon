@@ -1,13 +1,10 @@
 //! Install the vanilla Ballance game, and game patches (BML / BML+ / new Player).
 //!
-//! 原版游戏包内嵌在启动器里（`resources/game/ballance-original.zip`，构建时由
-//! `scripts/fetch-game.mjs` 从下载站取，见 AGENTS.md），装游戏 = 解压这份本地 zip，
-//! 玩家那边不用联网；补丁仍然从下载站下载。
+//! 两者都从下载站下载（启动器不内置游戏包）：原版游戏是 `/game/download`（前端先读
+//! `/game/info` 拿到 sha256 一起传进来），补丁是各自的资源下载地址。
 //!
 //! 两者共用同一套事件（`game-install:progress` / `game-install:complete`）与取消表，
-//! 也都跑在后台线程里，不堵主线程：
-//! - 原版游戏：解压内置包（阶段 `importing`）；
-//! - 补丁：下载（带断点续传）后解压（阶段 `downloading` → `importing`）。
+//! 也都跑在后台线程里，不堵主线程：下载（带断点续传，阶段 `downloading`）后解压（`importing`）。
 //!
 //! 包的结构就是游戏根（Bin/Player.exe 在顶层），直接解压到目标文件夹。
 
@@ -17,8 +14,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
-use tauri::path::BaseDirectory;
-use tauri::{command, AppHandle, Emitter, Manager};
+use tauri::{command, AppHandle, Emitter};
 use zip::ZipArchive;
 
 static CANCEL_MAP: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
@@ -59,33 +55,18 @@ struct CompletePayload {
     target: Option<String>,
 }
 
-/// 启动器内置原版游戏包的位置（相对 Tauri 的 resource 根目录）。
-/// 它同时是「安装原版游戏」和「恢复原版关卡素材」（commands/vanilla.rs）的唯一来源。
-pub const GAME_ARCHIVE_REL: &str = "resources/game/ballance-original.zip";
-
-/// 找到内置的原版游戏包；缺了（比如开发构建没跑 `pnpm fetch:game`）就给出能照着做的提示。
-pub fn bundled_game_archive(app: &AppHandle) -> Result<PathBuf, RcError> {
-    let path = app
-        .path()
-        .resolve(GAME_ARCHIVE_REL, BaseDirectory::Resource)?;
-    if !path.is_file() {
-        return Err(RcError::BundledResourceMissing(format!(
-            "启动器里没有内置的原版游戏包（{}）。开发构建请先运行 pnpm fetch:game。",
-            path.display()
-        )));
-    }
-    Ok(path)
-}
-
-/// Extract the bundled vanilla game archive into `target_dir`.
+/// Download the vanilla game from `url` and extract it into `target_dir`.
 /// Returns a task id immediately; progress and the result arrive as events.
 ///
-/// 内置包在安装目录里（Tauri resource），不联网、也不写临时文件 —— 直接从 zip 解到目标文件夹。
-/// 内置包缺失时直接返回错误，免得前端的任务先建出来再失败。
+/// `sha256`（下载站 `/game/info` 给的）非空时，下完先核对再解压：65MB 的包被代理 / 缓存截断时
+/// 解出来是半份游戏，比直接报错难查得多。
 #[command(async)]
-pub fn start_game_install(app: AppHandle, target_dir: String) -> RcResultWith<String> {
-    let archive = bundled_game_archive(&app)?;
-
+pub fn start_game_install(
+    app: AppHandle,
+    url: String,
+    sha256: Option<String>,
+    target_dir: String,
+) -> RcResultWith<String> {
     let id = unique_id();
     let flag = Arc::new(AtomicBool::new(false));
     CANCEL_MAP
@@ -96,7 +77,7 @@ pub fn start_game_install(app: AppHandle, target_dir: String) -> RcResultWith<St
     let app2 = app.clone();
     let id2 = id.clone();
     std::thread::spawn(move || {
-        let result = install_from_archive(&app2, &id2, &archive, &target_dir, &flag);
+        let result = install_game(&app2, &id2, &url, sha256.as_deref(), &target_dir, &flag);
         CANCEL_MAP
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -106,7 +87,6 @@ pub fn start_game_install(app: AppHandle, target_dir: String) -> RcResultWith<St
 
     Ok(id)
 }
-
 /// Install a patch (BML / BML+ / new Player) into `target_dir`.
 ///
 /// 与安装原版游戏同一条流水线（同样的 `game-install:*` 事件与取消方式），区别：
@@ -355,13 +335,14 @@ fn download_resumable(
     Err(last_error)
 }
 
-/// 解压启动器内置的原版游戏包，并在装完后确认确实是一份游戏（`Bin/Player.exe` 在）。
+/// 下载原版游戏包、核对 sha256、解压，最后确认确实是一份游戏（`Bin/Player.exe` 在）。
 ///
 /// 取消时 `extract_zip_with` 会把这次写出去的文件删掉，目标文件夹恢复成空的，可以直接重试。
-fn install_from_archive(
+fn install_game(
     app: &AppHandle,
     id: &str,
-    archive: &Path,
+    url: &str,
+    sha256: Option<&str>,
     target_dir: &str,
     cancel: &Arc<AtomicBool>,
 ) -> CompletePayload {
@@ -370,6 +351,27 @@ fn install_from_archive(
         return fail(id, format!("无法创建目标文件夹：{e}"));
     }
 
+    let mut tmp = std::env::temp_dir();
+    tmp.push(format!("rockoon-game-{id}.zip"));
+    emit_progress(app, id, "connecting", 0, 0, 0);
+    if let Err(msg) = download_resumable(app, id, url, &tmp, cancel) {
+        let _ = std::fs::remove_file(&tmp);
+        return fail(id, msg);
+    }
+    if let Some(want) = sha256.filter(|s| !s.is_empty()) {
+        match crate::commands::resources::sha256_of(&tmp) {
+            Ok(got) if got.eq_ignore_ascii_case(want) => {}
+            Ok(_) => {
+                let _ = std::fs::remove_file(&tmp);
+                return fail(id, "下载的游戏包校验不通过（文件不完整或被篡改），请重试");
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return fail(id, format!("无法校验下载的游戏包：{e}"));
+            }
+        }
+    }
+    let archive = tmp.as_path();
     emit_progress(app, id, "importing", 0, 0, 0);
     let mut last_emit = std::time::Instant::now();
     let mut done: u64 = 0;
@@ -391,15 +393,16 @@ fn install_from_archive(
         }
     });
 
+    let _ = std::fs::remove_file(&tmp);
     match outcome {
         Ok(ExtractOutcome::Cancelled) => return fail(id, "已取消"),
         Ok(ExtractOutcome::Done) => {}
         Err(e) => return fail(id, format!("解压失败：{e}")),
     }
 
-    // 省得把空包/坏包当成安装成功（内置包理应一定是游戏，但这里和旧流程一样校验一次）
+    // 省得把空包/坏包当成安装成功
     if !target.join("Bin").join("Player.exe").exists() {
-        return fail(id, "内置包解压后没找到 Bin/Player.exe，可能不是原版游戏包");
+        return fail(id, "游戏包解压后没找到 Bin/Player.exe，可能不是原版游戏包");
     }
 
     let _ = app.emit(
@@ -726,29 +729,6 @@ mod tests {
         extract_zip(&zip_path, &out, false).unwrap();
 
         assert!(out.join("Bin/Player.exe").exists());
-    }
-
-    /// 端到端：内置游戏包必须能整包解开，而且确实是一份游戏（安装命令走的就是这条路径）。
-    /// 内置包是构建产物（gitignore），没跑过 fetch:game 时跳过。
-    #[test]
-    fn extracts_the_bundled_game_archive() {
-        let zip_path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/game/ballance-original.zip");
-        if !zip_path.is_file() {
-            eprintln!(
-                "跳过：{} 不存在，先运行 pnpm fetch:game",
-                zip_path.display()
-            );
-            return;
-        }
-
-        let out = temp_dir("bundled");
-        let outcome = extract_zip_with(&zip_path, &out, false, None, |_, _| {}).unwrap();
-        assert!(matches!(outcome, ExtractOutcome::Done));
-        assert!(out.join("Bin/Player.exe").is_file());
-        assert!(out.join("3D Entities/Level/Level_01.NMO").is_file());
-
-        let _ = std::fs::remove_dir_all(&out);
     }
 
     /// 取消解压不能留下半截游戏，也不能留下空目录（用户还得能重新选同一个空文件夹）。

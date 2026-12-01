@@ -1,18 +1,16 @@
 # 生成启动器内置的原版素材清单（src-tauri/resources/vanilla/manifest.json）：
-#   manifest.json —— 原版游戏全部文件的 sha256（校验 3D Entities 下的 nmo、一键恢复原版时用）
+#   manifest.json —— 原版游戏全部文件的 sha256（src-tauri/src/commands/vanilla.rs 按组校验用）
 #
-# 启动器不再单独内嵌一份 nmo 包：恢复原版素材时直接从内置的完整游戏包
-# （src-tauri/resources/game/ballance-original.zip，由 scripts/fetch-game.mjs 下载）里取。
-# 所以这里只生成清单，不打包。
+# 启动器只内置这份 hash 清单，不内置任何游戏文件；恢复原版素材时从下载站安装对应的
+# 原版补丁包（src/services/vanilla.ts 里的组 → 资源 id 表）。
 #
 # 用法：
 #   1. 下载 https://dl.ballance.top/game/download 并解压到一个空目录（解压出来就是游戏根）
 #   2. powershell -ExecutionPolicy Bypass -File tools/gen-vanilla-assets.ps1 -SourceDir D:\tmp\vanilla-game
 #
-# 换了原版包才需要重跑。清单必须和内置游戏包是同一份，换包时三件事一起做：
-#   1. 把新包传到下载站（ballance-resource-hub/docs/vanilla-game.md）；
-#   2. 改 scripts/fetch-game.mjs 的 PIN（version / size / sha256，取自 GET /game/info）；
-#   3. 跑 `pnpm fetch:game --force`，再跑 `cargo test --lib vanilla` 确认包与清单一致。
+# 换了原版包才需要重跑。清单必须和下载站上的原版游戏包、原版补丁包是同一份，换包时一起做：
+#   1. 把新包传到下载站（ballance-resource-hub/docs/vanilla-game.md），并更新各原版补丁包；
+#   2. 重跑本脚本，再跑 `cargo test --lib vanilla`（各组文件数要与补丁包一致）。
 
 param(
   [Parameter(Mandatory = $true)][string]$SourceDir,

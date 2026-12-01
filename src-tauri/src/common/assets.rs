@@ -1,19 +1,14 @@
 //! 编译时嵌进二进制的资源。
 //!
-//! 两样东西：
+//! 只有内置模组 `RockoonIO.bmodp`：安装版把它当普通资源文件打包（`bundle.resources`），
+//! 单文件版旁边没有 resources 目录，所以那份字节同时嵌进可执行文件。
+//! 文件不进 git（`pnpm build:bmodp` 才产出），有就嵌、没有就是 `None` —— 这样 `cargo check` /
+//! 只改前端时不用先跑 C++ 构建。`include_bytes!` 由 `build.rs` 生成。
 //!
-//! - `RockoonIO.bmodp`（内置模组）：标准版是把它当普通资源文件打的（`bundle.resources`），
-//!   但 lite 版是**单个 portable exe**、旁边没有任何 resources 目录，所以那份字节必须进二进制。
-//!   文件不进 git（`pnpm build:bmodp` 才产出），有就嵌、没有就是 `None` —— 这样 `cargo check` /
-//!   只改前端时不用先跑 C++ 构建。
-//! - `levels.br`（原版关卡包，51 个 nmo）：`commands/vanilla.rs` 的一键恢复用它。它**入库**
-//!   （`tools/pack-vanilla-levels.mjs` 产出），所以两种产物都有这套能力，不用为了几个关卡把
-//!   65MB 的完整游戏包塞进 lite。
-//!
-//! 两个 `include_bytes!` 都是 `build.rs` 生成的。
+//! 启动器不再内置任何游戏文件（Player、nmo 都没有）：装游戏从下载站下载，原版素材只内置
+//! hash 清单（`resources/vanilla/manifest.json`，`commands/vanilla.rs` 里 `include_str!`），
+//! 恢复也从下载站装原版补丁包。
 include!(concat!(env!("OUT_DIR"), "/builtin_mod.rs"));
-include!(concat!(env!("OUT_DIR"), "/vanilla_levels.rs"));
-
 #[cfg(test)]
 mod tests {
     /// 源文件还在时，嵌进去的字节必须和它一模一样（否则 portable 版装的内置模组是旧的）。

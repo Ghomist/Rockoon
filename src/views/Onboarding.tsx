@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import PatchOptionsDialog from "@/components/PatchOptionsDialog";
 import { useVanillaInstall } from "@/services/game";
-import { useCapabilitiesStore } from "@/stores/capabilities";
 import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
 import { useProfilesStore } from "@/stores/profiles";
@@ -19,8 +18,6 @@ export default function Onboarding() {
   const loadInstance = useAppStore(s => s.loadInstance);
   const profilesLoad = useProfilesStore(s => s.load);
 
-  /** lite 版没内置原版游戏包：只留「选已有目录」这条路 */
-  const bundledGame = useCapabilitiesStore(s => s.bundledGame);
   const [picking, setPicking] = useState(false);
   // 原版游戏安装：没有游戏时也能一键下好（否则新用户得先自己去搞一份游戏才能用）
   const {
@@ -89,29 +86,21 @@ export default function Onboarding() {
               {t("onboarding.pick")}
             </Button>
 
-            {bundledGame && (
-              <>
-                <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
-                  <span className="h-px flex-1 bg-border" />
-                  {t("onboarding.or")}
-                  <span className="h-px flex-1 bg-border" />
-                </div>
+            <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {t("onboarding.or")}
+              <span className="h-px flex-1 bg-border" />
+            </div>
 
-                <Button
-                  variant="outline"
-                  disabled={picking || installing}
-                  onClick={() => void installGame()}
-                  className="w-full"
-                >
-                  {installing ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <Download />
-                  )}
-                  {t("game.install")}
-                </Button>
-              </>
-            )}
+            <Button
+              variant="outline"
+              disabled={picking || installing}
+              onClick={() => void installGame()}
+              className="w-full"
+            >
+              {installing ? <Loader2 className="animate-spin" /> : <Download />}
+              {t("game.install")}
+            </Button>
           </div>
 
           <p className="text-center text-xs text-muted-foreground/80">

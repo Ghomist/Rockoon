@@ -685,3 +685,4 @@
 | 08:39 | 核实内置游戏包 Player 是新 Player 0.3.9；下载 GitHub 全部 release 验证判据，is_new_player 加 UTF-16 Player.ini | commands/ballance.rs | cargo test 通过 | ~30k |
 | 08:51 | is_new_player 改为 player_info（newPlayer + renderOptions）；设置页按 renderOptions 隐藏 17 个渲染选项；路块背景改静止；删除轨道滚球背景（pref 里的 rolling 回落默认） | ballance.rs, GameConfig.tsx, BallanceBackgrounds.tsx, AppBackground.tsx, pref.ts, Settings.tsx | tsc + cargo test 通过 | ~40k |
 | 09:03 | 整体优化：日志按 Rust 级别过滤再转发（新增 log_level 命令，log 改 async）；游戏进程轮询只在运行时开；背景组件按需 lazy（App 包 210→75kB）；Toaster 跟随启动器明暗并去掉 next-themes | logger.ts, App.tsx, AppBackground.tsx, sonner.tsx, commands/app.rs | tsc/eslint/cargo test 33 通过 | ~40k |
+| 11:10 | 去掉 lite / 内置游戏包与关卡包；单文件版=同一次构建的 exe（portable.json 自更新）；游戏改从资源站下载；原版素材按组校验、从资源站恢复（上传 x-patch 898/899/900）；Player/BML/BML+ 版本读 PE 版本资源；22 份更新日志改书面语；AGENTS.md 加写作规范 | 多处 | cargo test 33 + 真实上游 35 个二进制核对 + tsc/eslint/vite 通过；未提交 | ~250k |

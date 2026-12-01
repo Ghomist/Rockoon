@@ -6,6 +6,11 @@
 
 ## User Preferences
 
+- 更新日志（release-notes）用书面语，不口语化；规则写在 AGENTS.md，不写进 README。
+- 不想维护多份 tauri 配置；只保留安装版 + 单文件版（同一次构建）。
+- BML 0.3.30 / 0.3.31 的 DLL 相同时不必区分，按较新的 0.3.31 报。
+- 启动器不内置任何游戏文件（Player、nmo），游戏与原版素材都走资源站。
+
 <!-- How the user likes things done. Code style, tools, patterns, communication. -->
 
 ## Key Learnings
@@ -33,7 +38,13 @@
 
 - **日志转发**：Rust 用 env_logger，默认只记 error（release 还是 windows_subsystem，没控制台）。前端 `utils/logger.ts` 启动时问 `log_level`，只转发会被记录的级别。背景组件在 `AppBackground.tsx` 里逐个 lazy，新增背景照这个写法加。
 
+- **资源站原版补丁包（2026-12-01 上传）**：898 原版关卡 / 899 原版机关 / 900 原版核心组件（x-patch），材质 799、音效 798、天空盒 785~796（A~L）。表在 `src/services/vanilla.ts`。上传方式：下载站仓库 `.env.prod` 的 JWT_SECRET 签短期管理员 token（ghomist 论坛 user_id=3），POST `/packages/upload`；先用 `app.brp_validator.validate_brp` 本地校验。
+- **版本识别**：PE `VS_FIXEDFILEINFO`（签名 0xFEEF04BD + 结构版本 0x00010000）；BML 补丁号在第四段（0.3.0.40）。`cargo test --lib real_binaries -- --ignored` 可拿真实二进制核对。
+- **target 目录是共享的**（D:/cargo-target）：cargo check 很快结束不代表没编译；改 tauri.conf 的 resources 后 glob 匹配不到文件会让 tauri-build 失败。
+
 ## Do-Not-Repeat
+
+- [2026-12-01] PowerShell 写文件的辅助函数里别让 scriptblock 返回「匹配片段」当整份内容——曾把 fs.rs 整个覆盖成一个函数（git checkout 救回）。用 scratchpad/scripts/edit.ps1 的 Set-FileText（找不到锚点就报错）。
 
 - [2026-12-01] 别对目录整体跑 prettier / 对 lib.rs 跑 rustfmt（会顺着 mod 格式化全部 Rust 文件、并把 CRLF 改成 LF，git status 冒出几十个只改了换行的文件）；只格式化自己改过的文件，事后用 git status（不是 git diff）核对。PowerShell 里别把函数命名为 `R`（是 Invoke-History 的别名）。
 

@@ -2,9 +2,8 @@
 /**
  * 版本号只有一个真源：`src-tauri/tauri.conf.json` 的 `version`。
  *
- * Tauri 拿它出包名、`latest.json`、NSIS 安装包文件名（标准版和 lite 版都用它 ——
- * `tauri.macos.conf.json`、`tauri.lite.conf.json` 故意**不写** `version`，
- * 配置是叠加的，不写就继承主配置，所以它们永远不会和主配置漂移）。
+ * Tauri 拿它出包名、`latest.json`、NSIS 安装包与单文件版的文件名（`tauri.macos.conf.json`
+ * 故意**不写** `version`：配置是叠加的，不写就继承主配置，所以永远不会和主配置漂移）。
  *
  * 唯一需要手工对齐的是 `package.json` 的 `version`（它只是给 npm / 工具链看的，
  * 不参与发版，所以容易忘）。
@@ -31,10 +30,7 @@ if (!version) {
 const problems = [];
 
 // 1. 覆盖配置必须继承版本号，不能各写一份（写一份就必然漂移）
-for (const overlay of [
-  "src-tauri/tauri.macos.conf.json",
-  "src-tauri/tauri.lite.conf.json"
-]) {
+for (const overlay of ["src-tauri/tauri.macos.conf.json"]) {
   if ("version" in readJson(overlay)) {
     problems.push(
       `${overlay} 不该写 version —— 不写才会继承 tauri.conf.json 的 ${version}`

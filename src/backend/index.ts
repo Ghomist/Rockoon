@@ -42,39 +42,48 @@ export type ResourceFile = {
   sha256: string;
 };
 
+/** 原版素材的分组（与下载站上的原版补丁包对应，见 src-tauri/src/commands/vanilla.rs） */
+export type VanillaGroup =
+  | "levels"
+  | "ph"
+  | "core"
+  | "textures"
+  | "sky"
+  | "sounds";
+
 export type VanillaFileState = {
   path: string;
+  group: VanillaGroup;
   reason: "modified" | "missing";
 };
 
-export type VanillaRestoreResult = {
-  /** 真正覆盖过的文件数 */
-  restored: number;
-  /** 已经是原版（或内置包里没找到）而没动的文件数 */
-  skipped: number;
+/** 实例里的 Player / BML / BML+（版本读自文件自带的版本信息，见 ballance/components.rs） */
+export type GameComponents = {
+  player: {
+    newPlayer: boolean;
+    /** 新 Player 还认 [Graphics] 下的渲染选项（0.3.9 起不认） */
+    renderOptions: boolean;
+    version: string | null;
+  };
+  bml: { version: string | null; enabled: boolean } | null;
+  bmlp: { version: string | null; enabled: boolean } | null;
 };
 
-/** 这份产物带了什么内置资源（lite 构建没有内置的原版游戏包，见 tauri.lite.conf.json） */
+/** 这份产物怎么升级：安装版走更新插件，单文件版换掉自己的 exe */
 export type Capabilities = {
-  /** 有没有内置的原版游戏包：离线安装原版游戏靠它（lite 版没有） */
-  bundledGame: boolean;
-  /** 能不能校验 / 一键恢复原版素材：看内嵌的关卡包在不在（两种产物都有） */
-  vanillaRestore: boolean;
-  /** 能不能用更新插件自更新（lite 版没有更新源） */
   selfUpdate: boolean;
-  /** 能不能换掉自己的 exe 来升级（lite 版：portable，没有安装器） */
   portableUpdate: boolean;
 };
 
-/** `lite_update_check` 的返回：有新版本时的信息（`null` = 已是最新） */
-export type LiteUpdate = {
+/** `portable_update_check` 的返回：有新版本时的信息（`null` = 已是最新） */
+export type PortableUpdate = {
   version: string;
   notes: string;
   size: number;
 };
 
-/** `lite-update:progress` 事件 */
-export type LiteUpdateProgress = {
+/** `portable-update:progress` 事件 */
+export type PortableUpdateProgress = {
   downloaded: number;
   total: number;
   percent: number;
@@ -98,16 +107,17 @@ const common = {
    * 用来自动认出「绿色版」：游戏和启动器放同一层时一进启动器就直接用它。
    */
   appDir: () => invoke<string>("app_dir"),
-  /** 这份产物带没带内置的原版游戏包（决定「安装游戏 / 恢复原版素材」入口显不显示） */
+  /** 这份产物怎么升级（安装版 / 单文件版） */
   capabilities: () => invoke<Capabilities>("capabilities"),
   /**
-   * lite（portable）版的自更新：没有安装器，自己下载新的 exe 并把当前这个换掉。
-   * 清单跟 GitHub release 的 `lite.json` 走（publish-lite job 上传）。
+   * 单文件版的自更新：没有安装器，自己下载新的 exe 并把当前这个换掉。
+   * 清单是 GitHub release 的 `portable.json`（publish-windows job 上传）。
    */
-  liteUpdateCheck: () => invoke<LiteUpdate | null>("lite_update_check"),
+  portableUpdateCheck: () =>
+    invoke<PortableUpdate | null>("portable_update_check"),
   /** 下载 + 校验 + 换掉自己 + 重启（成功时这个命令不会返回：进程已经退出） */
-  liteUpdateInstall: (version: string) =>
-    invoke<undefined>("lite_update_install", { version })
+  portableUpdateInstall: (version: string) =>
+    invoke<undefined>("portable_update_install", { version })
 };
 
 const ballance = {
@@ -129,11 +139,9 @@ const ballance = {
     invoke<ModConfig>("read_mod_config", { path }),
   saveModConfig: (path: string, config: ModConfig) =>
     invoke<undefined>("save_mod_config", { config, path }),
-  /** `Bin/Player.exe`：是不是新 Player、认不认渲染选项（看文件内容，不看大小；文件不在算原版） */
-  playerInfo: (path: string) =>
-    invoke<{ newPlayer: boolean; renderOptions: boolean }>("player_info", {
-      path
-    })
+  /** 实例里的 Player / BML / BML+ 及其版本（看文件内容，不看大小，也不依赖安装记录） */
+  gameComponents: (instancePath: string) =>
+    invoke<GameComponents>("game_components", { instancePath })
 };
 
 const fs = {
@@ -251,9 +259,9 @@ const embed = {
 };
 
 const game = {
-  /** 把启动器内置的原版游戏包解压到目标文件夹；进度与结果走 game-install:* 事件 */
-  startInstall: (targetDir: string) =>
-    invoke<string>("start_game_install", { targetDir }),
+  /** 从下载站下载原版游戏包（sha256 取自 /game/info）并解压到目标文件夹；进度与结果走 game-install:* 事件 */
+  startInstall: (url: string, sha256: string | null, targetDir: string) =>
+    invoke<string>("start_game_install", { url, sha256, targetDir }),
   cancelInstall: (id: string) =>
     invoke<undefined>("cancel_game_install", { id })
 };
@@ -303,14 +311,11 @@ const blender = {
   bbpLatestRelease: () => invoke<BbpRelease>("bbp_latest_release")
 };
 
-/** 原版素材（3D Entities 下的 nmo）：启动前校验，不一致时可以用内置包恢复 */
+/** 原版素材校验：比对内置 hash 清单，恢复由前端从下载站装原版补丁包（services/vanilla.ts） */
 const vanilla = {
-  /** 比对内置清单的 sha256，返回不一致的文件（空数组 = 原版） */
-  verifyLevels: (instancePath: string) =>
-    invoke<VanillaFileState[]>("verify_vanilla_levels", { instancePath }),
-  /** 用内置的原版包覆盖这些 nmo（已经是原版的跳过，多出来的文件不动） */
-  restoreLevels: (instancePath: string) =>
-    invoke<VanillaRestoreResult>("restore_vanilla_levels", { instancePath })
+  /** 校验指定分组（空数组 = 全部），返回不一致的文件（空数组 = 都是原版） */
+  verify: (instancePath: string, groups: VanillaGroup[] = []) =>
+    invoke<VanillaFileState[]>("verify_vanilla", { instancePath, groups })
 };
 
 /** 下载代理（src-tauri/src/commands/network.rs，配置逻辑在 common/net.rs） */

@@ -1,23 +1,23 @@
-//! lite（portable）版的自更新：没有安装器，自己把 exe 换掉。
+//! 单文件版（portable exe）的自更新：没有安装器，自己把 exe 换掉。
 //!
-//! 标准版走 tauri 的更新插件（`latest.json` + NSIS 安装包，装完由安装器关掉旧进程再起新的）。
-//! lite 版是**单个 exe、免安装**（`pnpm tauri:lite` → `target/release/rockoon.exe`），
-//! 没有安装器可用，所以这里自己干：
+//! 安装版走 tauri 的更新插件（`latest.json` + NSIS 安装包，装完由安装器关掉旧进程再起新的）。
+//! 单文件版就是同一次构建产出的 `target/release/rockoon.exe`（发布时改名为
+//! `rockoon_<版本>_x64-portable.exe`），没有安装器可用，所以这里自己干：
 //!
-//! 1. 取清单 `lite.json`（`publish-lite` job 每次发版都把它传成 release 资产，里面写
+//! 1. 取清单 `portable.json`（`publish-windows` job 每次发版都把它传成 release 资产，里面写
 //!    version / url / sha256 / size / notes）；
-//! 2. 下载到 exe 同目录的 `<exe>.new`（同卷才能改名），边下边发 `lite-update:progress`；
+//! 2. 下载到 exe 同目录的 `<exe>.new`（同卷才能改名），边下边发 `portable-update:progress`；
 //! 3. 校验大小 + sha256；
 //! 4. 换文件：**运行中的 exe 不能覆盖写，但可以改名** —— 旧的改成 `<exe>.old`，
 //!    新的改名成原来的名字；下次启动时 `cleanup_old_exe` 把 `.old` 删掉；
 //! 5. 隔几秒用 `cmd` 把新 exe 拉起来（先退出自己，否则单实例插件会把新进程顶掉）。
 //!
-//! 什么时候用它由前端决定：Rust `capabilities` 的 `portableUpdate`（= 更新插件没配
-//! endpoints，也就是 lite 形态），见 `src/services/updater.ts`。
+//! 是不是单文件版由 `commands/app.rs` 的 `is_portable` 判断（exe 旁边没有 NSIS 的
+//! `uninstall.exe`），前端据此选更新路径，见 `src/services/updater.ts`。
 //!
-//! 注意：清单里**不写** lite 的条目不进 `latest.json` —— 标准版的 `latest.json` 里没有
-//! lite 条目，进去了只会把 lite 用户换成标准版。
-
+//! 单文件版的条目**不进** `latest.json`：那份是更新插件的，进去了只会把单文件版换成安装版。
+//! 2.8.11 ~ 2.8.13 的 lite 版读的是 `lite.json`，发版时同一份清单也以这个名字上传一份，
+//! 老 lite 用户由此升级到单文件版。
 use std::fs;
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -30,12 +30,12 @@ use tauri::{AppHandle, Emitter, Runtime};
 use crate::common::exception::{RcError, RcResult, RcResultWith};
 use crate::common::net;
 
-/// lite 版清单：跟着 GitHub release 走（`publish-lite` job 上传的资产）。
+/// 单文件版清单：跟着 GitHub release 走（`publish-windows` job 上传的资产）。
 ///
 /// `releases/latest/download/<asset>` 是 GitHub 的稳定别名，永远指向最新 release。
 /// 以后要在下载站放镜像，只改这一处（换域名后记得在 `hub.ts` 之类的映射里对齐）。
 const MANIFEST_URL: &str =
-    "https://github.com/Ghomist/Rockoon/releases/latest/download/lite.json";
+    "https://github.com/Ghomist/Rockoon/releases/latest/download/portable.json";
 
 /// 取清单的超时：启动时也查一次，别把用户卡住
 const MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
@@ -55,7 +55,7 @@ struct Manifest {
 /// 给前端的「有新版本」信息（sha256 不外传：安装时后端自己重新取清单核对）
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LiteUpdate {
+pub struct PortableUpdate {
     version: String,
     notes: String,
     size: u64,
@@ -74,27 +74,27 @@ fn manifest() -> RcResultWith<Manifest> {
         .get(MANIFEST_URL)
         .timeout(MANIFEST_TIMEOUT)
         .call()
-        .map_err(|e| RcError::Other(format!("读取 lite 更新清单失败：{e}")))?;
+        .map_err(|e| RcError::Other(format!("读取单文件版更新清单失败：{e}")))?;
     // ureq 没开 json feature，自己解（整个项目只用这一处）
     let body = response
         .into_string()
-        .map_err(|e| RcError::Other(format!("读取 lite 更新清单失败：{e}")))?;
+        .map_err(|e| RcError::Other(format!("读取单文件版更新清单失败：{e}")))?;
     serde_json::from_str::<Manifest>(&body)
-        .map_err(|e| RcError::Other(format!("lite 更新清单格式不对：{e}")))
+        .map_err(|e| RcError::Other(format!("单文件版更新清单格式不对：{e}")))
 }
 
-/// 现在有没有新版本。没有清单（还没发过 lite 的版本）或版本一样都返回 None。
+/// 现在有没有新版本。没有清单（这个 release 没有单文件版）或版本一样都返回 None。
 #[command(async)]
-pub fn lite_update_check() -> RcResultWith<Option<LiteUpdate>> {
+pub fn portable_update_check() -> RcResultWith<Option<PortableUpdate>> {
     let manifest = match manifest() {
         Ok(manifest) => manifest,
-        // 404 = 这个 release 没有 lite 产物，不是错误
+        // 404 = 这个 release 没有单文件版，不是错误
         Err(_) => return Ok(None),
     };
     if !is_newer(&manifest.version, env!("CARGO_PKG_VERSION")) {
         return Ok(None);
     }
-    Ok(Some(LiteUpdate {
+    Ok(Some(PortableUpdate {
         version: manifest.version,
         notes: manifest.notes,
         size: manifest.size,
@@ -103,7 +103,7 @@ pub fn lite_update_check() -> RcResultWith<Option<LiteUpdate>> {
 
 /// 下载 + 校验 + 换掉自己 + 重新拉起。成功后这个命令**不会返回**（进程退出了）。
 #[command(async)]
-pub fn lite_update_install<R: Runtime>(app: AppHandle<R>, version: String) -> RcResult {
+pub fn portable_update_install<R: Runtime>(app: AppHandle<R>, version: String) -> RcResult {
     let exe = std::env::current_exe()?;
     let manifest = manifest()?;
     if manifest.version != version {
@@ -216,7 +216,7 @@ fn emit<R: Runtime>(app: &AppHandle<R>, downloaded: u64, total: u64) {
         (downloaded * 100 / total).min(100)
     };
     let _ = app.emit(
-        "lite-update:progress",
+        "portable-update:progress",
         ProgressPayload {
             downloaded,
             total,

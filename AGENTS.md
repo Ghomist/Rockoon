@@ -24,9 +24,9 @@ No test suite exists. Do not invent test commands; verify changes by running the
 ## First-time setup gotchas
 
 - **Git submodule**: `src-bmodp/3rd-party/Virtools-SDK-2.1` is a submodule. Clone with `git submodule update --init --recursive` before any C++ build.
-- **原版游戏包**: `pnpm tauri dev` / `pnpm tauri build` 会先跑 `pnpm fetch:game`，把约 65MB 的内嵌游戏包下载到 `src-tauri/resources/game/`（gitignore）。如果只跑 `cargo build` / `cargo test`，先手动跑一次 `pnpm fetch:game`，否则 tauri-build 找不到这个资源会失败（依赖它的 Rust 测试会跳过）。
+- **不内置游戏文件**：启动器里没有 Player、nmo 或原版游戏包。装游戏从下载站下载，原版素材只内置 hash 清单（见下文「原版游戏安装」「原版素材校验」）。`cargo check` / `cargo test` 不需要先准备任何游戏文件。
 - **BMLPlus SDK**: `build.ps1` auto-downloads it (version pinned in `src-bmodp/config.ps1`) into `src-bmodp/3rd-party/BMLPlus/` on first build. Set `BMLP_PROXY` in `config.ps1` if behind a proxy.
-- **C++ is 32-bit**: CMake invokes `-A Win32` because Ballance is a 32-bit game. The built `RockoonIO.bmodp` is copied to `src-tauri/resources/builtin-mods/` and bundled as a Tauri resource. Requires CMake 4.0+ and C++20.
+- **C++ is 32-bit**: CMake invokes `-A Win32` because Ballance is a 32-bit game. The built `RockoonIO.bmodp` is copied to `src-tauri/resources/builtin-mods/` and embedded into the executable by `build.rs` (`src/common/assets.rs`); it is not shipped as a Tauri resource. Requires CMake 4.0+ and C++20.
 - `pnpm tauri build` triggers `pnpm build` via `beforeBuildCommand`, so the C++ module rebuilds automatically — but only if the submodule is present.
 
 ## Architecture
@@ -36,7 +36,7 @@ Communication flow: `React Component → store/service → src/backend wrapper �
 ### Frontend (`src/`)
 
 - **Backend abstraction (`src/backend/index.ts`)**: All `invoke()` calls live here. The default export merges four groups: `common` (log, window, devtools), `ballance` (options, launch config, mod config), `fs` (file ops, unzip, skybox analysis), `process` (execute/kill/check), plus BRP helpers (`validateBrp`, `importBrp`, `startBrpImport`, `cancelBrpImport`). Import `backend` from `@/backend` and call methods. **Never call `invoke()` directly** from components or stores.
-- **Instance detection (`src/backend/instance.ts`)**: `instanceBackend` uses file `checklists` (`ballance` / `bml` / `bmlp` / `newPlayer`) to identify a game folder; arrays in a checklist mean "any of these files". Also builds default options and installs the built-in mod.
+- **Instance detection (`src/backend/instance.ts`)**: a folder counts as a game when `GAME_FILES` all exist; Player / BML / BML+ (and their versions) come from the Rust `game_components` command (see「补丁与版本识别」). Also builds default options and installs the built-in mod.
 - **Stores (`src/stores/`)** — **zustand** (`create()`, some with `subscribeWithSelector`): `app` (selected instance + running process), `pref` (theme/lang/route, persisted to localStorage via `utils/storage.ts`), `profiles` (option profiles persisted to `<instance>/.rockoon/profiles.json`, plus `Bin/Player.ini` and `ModLoader/Configs` handling). `initStores()` in `stores/index.ts` wires debounced persistence, restores the last instance, syncs language, and **watches `selectedInstanceData.options` — changes are written back to the instance's `Database.tdb`** through the Rust backend, so editing options has a side effect.
 - **Services (`src/services/`)**: plain functions, no composables. `launcher.ts` (launch/kill instance), `brp.ts` (BRP resource import: validate → download with progress events → install, cancellable), `updater.ts` (self-update via `@tauri-apps/plugin-updater`).
 - **Router (`src/routers/`)**: `menu.ts` defines the sidebar menu **and** the route→component mapping (group items nest children, `"-"` entries are separators); `index.tsx` builds the `<Route>` tree from it. `<MemoryRouter>` in `main.tsx` (desktop, no URL bar). Adding a page = add an entry to `menu.ts`, no separate route file.
@@ -58,11 +58,10 @@ Communication flow: `React Component → store/service → src/backend wrapper �
 - Serde structs must use `#[serde(rename_all = "camelCase")]` so Rust snake_case maps to the TS frontend.
 - **Commands without `async` run on the main thread** (the window / WebView event loop). Anything that waits — spawning a process and reading its output, sleeping, polling for a window — must be `#[command(async)]` (or `async fn`), otherwise the whole UI freezes while it runs. The TAS editor used to poll `check(pid)` every 400ms, which spawned `tasklist` (~330ms) on the main thread and made the editor stutter during playback. Prefer native Win32 calls (`OpenProcess`, Toolhelp snapshots) over spawning `tasklist`.
 - `tauri.conf.json` 是**版本的唯一真源**（`package.json` 的 `version` 不参与发版，所以曾长期停在 0.1.0）。
-  `tauri.macos.conf.json` / `tauri.lite.conf.json` **故意不写 `version`** —— 配置是叠加的，不写就继承主配置，
-  所以标准版 / macOS / lite 三个产物天生同版本（NSIS 包名、`latest.json` 都跟它走）。
-  发版流程：改这里的 `version` → `pnpm version:sync`（把 `package.json` 对齐；CI 里 `pnpm version:check`
-  不一致直接拒发，release / build-macos / lite 三个 job 都会跑）→ 写 `release-notes/<版本>.md`
-  （CI 缺了直接拒发）→ `chore: bump x.y.z` 提交并 push 到 `release` 分支。
+  `tauri.macos.conf.json` **故意不写 `version`** —— 配置是叠加的，不写就继承主配置，所以各产物天生同版本。
+  发版流程：改这里的 `version` → `pnpm version:sync`（把 `package.json` / `Cargo.toml` 对齐；`Cargo.lock` 里 rockoon
+  的版本要手动改；CI 里 `pnpm version:check` 不一致直接拒发）→ 按「更新日志写作规范」写 `release-notes/<版本>.md`
+  （CI 缺了直接拒发，文件必须以换行结尾）→ `chore: bump x.y.z` 提交并 push 到 `release` 分支。
 
 ### C++ module (`src-bmodp/`)
 
@@ -85,73 +84,43 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 - 弹窗只提示 `seenResourceUpdates`（pref）里没记过的新版，「稍后」/「继续启动」后同一版本不再弹；页面右上角与行尾的更新按钮不受影响。
 - **更新**（`updateResources`）走 `importFromUrl`，靠 `onInstalled` 收尾：安装器只往 Maps / Mods 根目录放，所以要把新文件挪回旧文件的文件夹、删掉改了名的旧文件、保持禁用状态。游戏运行时不让更新。
 
-## 原版游戏安装（内嵌，离线）
+## 原版游戏安装（从下载站下载）
 
-原版游戏包内嵌在启动器里，安装 = 解压本地 zip，**不联网**；补丁仍然从下载站装。
+启动器不内置原版游戏包。安装 = 从下载站下载 `/game/download`（约 65MB）并解压。
 
-- **包** `src-tauri/resources/game/ballance-original.zip`（完整原版游戏，约 65MB，含
-  Textures/Sounds）。它**不进 git**：`pnpm fetch:game`（`scripts/fetch-game.mjs`，PIN 里有
-  version/size/sha256）在构建前从下载站 `/game/info` 与 `/game/download` 取到该位置；
-  `tauri.conf.json` / `tauri.macos.conf.json` 的 `beforeDevCommand` / `beforeBuildCommand`
-  已接好，CI 两个平台也缓存这个目录。下载站上的包和 PIN 不一致时脚本直接报错 ——
-  内置包必须和入库的 `manifest.json` 是同一份。
-- **安装**：`backend.startInstall(targetDir)` → Rust `start_game_install`
-  （`commands/game.rs`）解压内置包，进度走 `game-install:*` 事件（阶段 `importing`，
-  百分比按解压后字节算），可取消（取消会删掉这次写出的文件）。装完校验
-  `Bin/Player.exe`，前端再把它设为当前实例、按勾选装补丁。
-- 开发构建没跑过 `pnpm fetch:game` 时，Rust 会报「启动器里没有内置的原版游戏包」；
-  `cargo test` 里依赖内置包的测试会跳过并打印提示。
+- **前端**：`services/game.ts` 的 `useVanillaInstall` 先读 `/game/info` 拿 sha256（读不到就不校验，照装），
+  再调 `backend.startInstall(hubUrl("/game/download"), sha256, targetDir)`。地址经 `hubUrl`，跟随用户选的下载站域名。
+- **后端**：Rust `start_game_install`（`commands/game.rs`）断点续传下载 → 核对 sha256 → 解压（进度走
+  `game-install:*` 事件，阶段 `connecting` → `downloading` → `importing`，可取消；取消会删掉这次写出的文件）→
+  校验 `Bin/Player.exe`。前端再把它设为当前实例、按勾选装补丁。
+- 下载站上的游戏包自带新 Player 0.3.9（vc6 构建）；补丁仍然各自从下载站装。
 
-## 纯启动器 lite 构建（不带原版游戏包）
+## 安装版与单文件版
 
-同一份代码、两套产物：标准版内嵌原版游戏包，lite 版只当启动器。**不做编译期 feature、不删功能代码**
-—— 标准版还要装游戏，删了就得维护两套前端。
+只有一份 tauri 配置（macOS 另有叠加配置），**一次 Windows 构建产出两种分发形式**：
 
-- **产物是单个 portable exe，没有安装包**：`pnpm tauri:lite`（= `tauri build --config
-  src-tauri/tauri.lite.conf.json --no-bundle`，另有 `pnpm tauri:dev:lite`）只产出
-  `target/release/rockoon.exe`（2.8.11 实测 **17.2 MiB**，含内嵌的 `RockoonIO.bmodp` 与 5.3MB 关卡包），
-  发布时改名成 `rockoon-lite_<版本>_x64.exe`（跟标准版 `rockoon_<版本>_x64-setup.exe` 一个风格）。
-  用户直接丢进游戏文件夹就行，没有卸载项、也不需要签名密钥。
-- **lite 也能自升级**（自 2.8.11）：没有安装器可用，所以 `commands/lite_update.rs` 自己干 ——
-  读 release 里的 `lite.json`（版本 / url / sha256 / size / notes）→ 下到 `<exe>.new` →
-  校验 → **运行中的 exe 不能覆盖但能改名**：旧的改成 `<exe>.old`、新的顶上去 →
-  `cmd` 隔 3 秒拉起新 exe 后 `exit(0)`（先退自己，否则单实例插件会把新进程顶掉）→
-  下次启动开局 `cleanup_old_exe` 删 `.old`。前端在 `services/updater.ts` 里分两条路：
-  `selfUpdate` 走更新插件，`portableUpdate` 走这套，弹窗与下载任务页表现完全一致。
-  **lite 的条目不进 `latest.json`**（那个是更新插件的），进去了只会把 lite 用户换成标准版。
-- lite 配置只覆盖四处：`productName: "Rockoon Lite"`、`identifier: com.ghomist.rockoon.lite`、
-  `bundle.resources: []`（什么都不带）、`plugins.updater.endpoints: []` +
-  `createUpdaterArtifacts: false`；`beforeBuildCommand` 换成 `pnpm build`（不跑 `fetch:game`）。
-- **内置模组与关卡包都不靠旁文件**：`RockoonIO.bmodp` 与 `resources/vanilla/levels.br` 都在
-  `build.rs` 里 `include_bytes!` 进二进制（`src/common/assets.rs` 的 `BUILTIN_MOD` / `VANILLA_LEVELS`，
-  文件不存在就 `None`，所以 `cargo check` 不用先跑 C++），`bundle.resources: []` 才成立。
-  `commands/fs.rs` 的 `install_rockoon_mod` 先找 resources 目录里的文件（标准版），找不到就用嵌入的
-  那份（lite）。原版素材清单是 `include_str!`，运行时本来就不需要旁文件。
-- **WebView2 要靠系统**：portable 没有安装器，所以 `src/common/webview2.rs` 在建窗口之前查一次
-  注册表（`EdgeUpdate\Clients\{F3017226-…}\pv`，三处：HKLM / WOW6432Node / HKCU），缺了就弹原生
-  `MessageBoxW` 并可以把下载页 `ShellExecuteW` 出去，然后退出 —— 否则用户看到的是「双击没反应」。
-- **运行时判定**：Rust `commands/app.rs` 的 `capabilities` —— `bundledGame` 看内置游戏包**在不在**
-  （`GAME_ARCHIVE_REL` 能不能 resolve 成文件），`vanillaRestore` 看内嵌关卡包在不在
-  （`assets::VANILLA_LEVELS`，两种产物都有），`selfUpdate` 看 `plugins.updater.endpoints` 是不是
-  空数组，`portableUpdate` 就是它的反面（= lite 自己换 exe）。
-  前端读进 `src/stores/capabilities.ts`（`initStores` 里在 `booted` 之前先问完，免得闪一下用不了的按钮）。
-- **新增靠内置包 / 升级能力的入口，必须用这几个标志包住**（现在的清单）：`views/Start.tsx` 与
-  `views/Settings.tsx`、`views/Onboarding.tsx`（首次引导里的「下载原版游戏」）用 `bundledGame`；
-  `views/Patches.tsx`（原版素材卡片 + `checkVanilla`）与 `services/launcher.ts` 的 `passVanillaCheck`
-  用 `vanillaRestore`（lite 也有）；`main.tsx` 的自动检查更新用 `selfUpdate || portableUpdate`，
-  设置页「检查更新」用同一个判断。漏一个，lite 用户就会点到一个必然失败的按钮。
-- **两个产物可以共存在一台机器上**（identifier 不同 → 各自的配置 / 日志目录，productName 不同 →
-  各自的安装目录），但「当前实例」也是各自记的。两者都自升级，但走的是两套清单：标准版看
-  `latest.json`（更新插件 + NSIS），lite 看 `lite.json`（自己换 exe）。
-- **发布**：`.github/workflows/release.yml` 的 `publish-lite` job（`needs: publish-windows`，
-  等 release 建好再 `gh release upload` 那个 portable exe **和 `lite.json`**，并同时传一份 artifact）。
-  `lite.json` 由 job 里一段 node 生成（version / url / sha256 / size / notes，notes 取自
-  `release-notes/<版本>.md`），**先传 exe 再传清单**，否则已经装了 lite 的人会看到一个指向
-  还不存在的资产的清单。下载站那边要单独加条目（不在本仓库）。
-- **版本号跟标准版一致**：`tauri.lite.conf.json` **不写 `version`**（叠加配置，不写就继承
-  `tauri.conf.json`），所以同一个 tag 下两个产物：`rockoon_<版本>_x64-setup.exe`（安装包）与
-  `rockoon-lite_<版本>_x64.exe`（portable）。改版本只改主配置那一处，再 `pnpm version:sync`
-  对齐 `package.json` 和 `src-tauri/Cargo.toml`（`pnpm version:check` 不一致时三个 job 都直接拒发）。
+- **安装版**：NSIS 安装包 `rockoon_<版本>_x64-setup.exe`，自更新走更新插件（`latest.json`）。
+- **单文件版**：同一次构建的 `target/release/rockoon.exe`，发布时改名为 `rockoon_<版本>_x64-portable.exe`。
+  它旁边不需要任何文件：内置模组 `RockoonIO.bmodp` 由 `build.rs` 嵌进二进制，原版 hash 清单是 `include_str!`，
+  `bundle.resources` 为空。
+- **运行时区分**：Rust `commands/app.rs` 的 `is_portable()`：Windows release 构建且 exe 旁边**没有** NSIS 写的
+  `uninstall.exe` 即为单文件版（开发构建一律当安装版）。`capabilities` 据此返回 `selfUpdate` / `portableUpdate`，
+  前端存在 `src/stores/capabilities.ts`，`services/updater.ts` 按它选更新路径。
+- **单文件版自更新**（`commands/portable_update.rs`）：读 release 里的 `portable.json`（版本 / url / sha256 / size / notes）
+  → 下到 `<exe>.new` → 校验 → 运行中的 exe 改名为 `<exe>.old`、新的顶上 → `cmd` 隔 3 秒拉起新 exe 后退出 →
+  下次启动 `cleanup_old_exe` 删掉 `.old`。单文件版的条目**不进** `latest.json`。
+- **兼容旧 lite 版**：2.8.11 ~ 2.8.13 发过「Rockoon Lite」（独立 identifier `com.ghomist.rockoon.lite`），它读 `lite.json`。
+  发版时同一份清单也以 `lite.json` 上传，老 lite 用户由此升级为单文件版（identifier 不同，启动器设置不会带过来，
+  但放在游戏目录里的单文件版会自动认出旁边的游戏）。
+- **deep link（`rockoon://`）两种形式都支持**：`lib.rs` 的 `setup` 每次启动都调 `deep_link().register_all()`，
+  把 `HKCU\Software\Classes\rockoon` 指向**当前运行的 exe**。所以单文件版运行过一次之后，资源站的「一键安装」就能拉起它；
+  安装版与单文件版并存时以最后启动的那个为准，挪动单文件版的位置后需要再打开一次。两者 identifier 相同，
+  已在运行时由单实例插件把链接转给正在运行的那个。
+- **WebView2 要靠系统**：单文件版没有安装器，`src/common/webview2.rs` 在建窗口之前查一次运行时，缺了就弹原生对话框并
+  打开下载页，然后退出。
+- **发布**：`release.yml` 的 `publish-windows` 在 tauri-action 之后收集单文件版、生成 `portable.json` / `lite.json`，
+  连同 `RockoonIO.bmodp` 一起 `gh release upload`（**先传 exe 再传清单**）。`RockoonIO.bmodp` 资产给 macOS 构建用
+  （`scripts/fetch-bmodp.mjs`）。
 
 ## 实例选择（记住的路径 → 启动器所在文件夹）
 
@@ -164,55 +133,61 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 - 判断标准与手动选目录**完全一样**（同一个 `getInstanceData` 的 checklists），不是游戏目录就静默返回
   null、什么都不改。
 
-## Patches (download-site patches)
+## 补丁与版本识别（Patches）
 
-补丁页（`/patches`）不是本地文件管理页：它对接下载站的补丁资源（BML / BML+ / 新 Player）。
+补丁页（`/patches`）对接下载站的补丁资源（BML / BML+ / 新 Player）。
 
 - **清单来源**：`GET https://dl.ballance.top/patches`。每一项自带安装提示：
   `install_target`（`game` = 游戏根 / `bin` = 游戏根下的 Bin）、`strip_top_level`
   （上游包外层是否多套一层目录，新 Player 包是）、`marker`（装完用来校验的文件）。
   启动器不写死组件清单 —— 新增补丁只改下载站配置。
+- **版本识别读文件本身**（Rust `ballance/components.rs` → `game_components` 命令），不依赖安装记录，手动装的也认得出：
+  读 PE 版本资源里的 `VS_FIXEDFILEINFO`。上游全部发布物（2026-12 核对）：
+  新 Player v0.3.0 ~ v0.3.9 的 `Bin/Player.exe` 为 `0.3.N.0`；BML+ v0.3.0 ~ v0.3.14 的 `BuildingBlocks/BMLPlus.dll` 为 `0.3.N.0`；
+  BML 0.3.24 ~ 0.3.40 的 `BuildingBlocks/BML.dll` 为 `0.3.0.NN`（补丁号在第四段）。
+  BML 0.3.31 的 DLL 与 0.3.30 逐字节相同，按 0.3.31 算。核对用的测试：
+  `ROCKOON_COMPONENT_SAMPLES=<dir> cargo test --lib real_binaries -- --ignored`（文件名 `<期望版本>__<原文件名>`）。
+- **新 Player 与原版 Player 不能按大小区分**（下载站游戏包里的 0.3.9 vc6 构建正好 155648 字节，与原版一样）：
+  看内容特征——版本信息公司名 `Kakuty`（UTF-16，v0.3.0 起都有）或 `Player.ini` 字符串（v0.3.3 起都有）。
+  0.3.9 不再读 `[Graphics]` 下的 17 个渲染选项（上游 d70e413），`renderOptions` 按 exe 里有没有 `DisableDithering` 判断，
+  设置页据此隐藏这些选项。
 - **版本号有两套，别弄混**：`GET /packages/{id}/versions` 里 `version` 是文件序号
   （1、2、3…，用于下载与删除），`note` 才是与上游 GitHub 对齐的版本号（如 `v0.3.13`）。
   下载地址用序号：`/packages/{id}/versions/{序号}/download`；传 tag 会 422。
-  对用户展示、与 `latest` 对比、记录已装版本，都用 `note`。
+  文件里读出的版本（`0.3.14`）由 `patches.ts` 的 `asTag` 写成下载站 tag 的样式（BML+ / 新 Player 带 `v`，BML 不带）再比较。
 - **安装**：`backend.patches.install(url, targetDir, stripTopLevel)` → Rust
   `start_patch_install`，与原版游戏安装共用 `game-install:*` 事件与 `cancelInstall`。
-  装完校验 `marker` 是否存在，然后把版本记进 pref store 的 `patchVersions`。
+  装完校验 `marker` 是否存在，并在游戏目录的 `ModLoader/.rockoon-patch.json` 记下版本（只在读不出文件版本时兜底）。
 - **更新提醒**：`PatchUpdateWatcher` 启动时只检查**装过的**补丁（没装过的不打扰，
   安装入口在补丁页）；用户点「稍后」会把版本写进 `seenPatchVersions`，同一版本不再提示。
 - **装原版游戏时**会先弹 `PatchOptionsDialog`，默认勾选新 Player + BML+（BML+ 依赖
   新 Player，按这个顺序装），失败不推翻已装好的游戏，只提示去补丁页重试。
-- 手动装的补丁没有版本记录：界面显示「已安装（版本未知）」，更新按钮仍可用。
 
-## 原版素材校验（3D Entities）
+## 原版素材校验与恢复
 
-启动器内置了一份原版游戏的文件哈希，用来发现「关卡 / 组件被换掉」并一键恢复；恢复用的文件
-取自**内嵌的关卡包**（`src-tauri/resources/vanilla/levels.br`，标准版与 lite 版都嵌进二进制。
-以前是直接从整包游戏里取 —— lite 不带整包，所以单独抽了一份，`bundle.resources: []` 才成立）。
+启动器只内置原版游戏的 **hash 清单**（`src-tauri/resources/vanilla/manifest.json`，359 个文件，编译时 `include_str!`），
+不内置任何游戏文件。恢复从下载站安装对应的原版补丁包。
 
-- **清单** `src-tauri/resources/vanilla/manifest.json`（359 个文件的 sha256，编译时
-  `include_str!` 嵌进二进制，运行时不依赖它还在）。
-- **关卡包** `src-tauri/resources/vanilla/levels.br`（约 5.3MB）：清单里那 51 个 nmo 的
-  **brotli 压缩 tar**（19.2MB → 5.3MB），运行时用 `brotli-decompressor` 解到内存再按需取文件。
-  生成：`node tools/pack-vanilla-levels.mjs <解压好的原版游戏>`（只读清单里的文件，其余一律不要）；
-  它**入库**，不靠 `fetch:game`。
-- **重新生成清单**：`powershell -File tools/gen-vanilla-assets.ps1 -SourceDir <解压好的原版游戏>`
-  （下载 `https://dl.ballance.top/game/download` 解压到一个空目录即可），只生成清单。
-  换原版包时三件事一起做：上传新包到下载站 → 改 `scripts/fetch-game.mjs` 的 PIN →
-  `pnpm fetch:game --force`（换原版包时还要重跑 `tools/pack-vanilla-levels.mjs`），然后跑
-  `cargo test --lib vanilla`（校验清单项数、关卡包与清单哈希一致、modified/missing 判定；
-  关卡包入库，所以这三个测试在干净 clone 上也能跑）。
-- **校验范围只有** `3D Entities/**/*.nmo`（扩展名大小写不敏感，原版 `.nmo`/`.NMO` 混用）：
-  13 个关卡 + 组件共 51 个文件。Bin、材质、音效不在范围内。
-- **启动时校验**：`src/services/launcher.ts` 的 `passVanillaCheck()` 在 `launchInstance()` 里跑
-  （`launchMap()` 不校验 —— 玩家就是故意去玩自定义地图的）。不一致就弹
-  `src/components/VanillaGuard.tsx`（挂在 `MainLayout` 里，因为它要用 router 跳补丁页）：
-  「仍然启动 / 去补丁页恢复 / 取消」。**没挂这个对话框的窗口（TAS 编辑器）会跳过校验**，
-  否则 `await` 永远等不到人点按钮，启动就卡死了。
-- **一键恢复**：补丁页顶部的「原版游戏素材」卡片 → `backend.vanilla.restoreLevels()` →
-  Rust `restore_vanilla_levels`（从内置游戏包里按清单取文件）。只覆盖清单里的 nmo，
-  已经是原版的跳过，`3D Entities` 里多出来的文件（别人装的自定义关卡等）**不动**。
+- **分组**（Rust `commands/vanilla.rs` 的 `group_of`，前端 `src/services/vanilla.ts`；扩展名大小写不敏感）：
+
+  | 组 | 范围 | 文件数 | 下载站资源 |
+  | --- | --- | --- | --- |
+  | `levels` 原版关卡 | `3D Entities/Level/*.nmo` | 13 | 898（x-patch） |
+  | `ph` 原版机关 | `3D Entities/PH/*.nmo` | 26 | 899（x-patch） |
+  | `core` 原版核心组件 | `3D Entities/*.nmo` | 12 | 900（x-patch） |
+  | `textures` 原版材质 | `Textures/*.{bmp,tga,avi}` | 81 | 799（texture） |
+  | `sky` 原版天空盒 | `Textures/Sky/*.bmp` | 60 | 785 ~ 796（sky，A ~ L，安装时指定关卡字母） |
+  | `sounds` 原版音效 | `Sounds/*.wav` | 62 | 798（sound） |
+
+  898 ~ 900 是 2026-12-01 从原版游戏包原样提取上传的（作者 @ghomist）。换了资源 id 只改 `services/vanilla.ts`。
+- **启动时校验**：`services/launcher.ts` 的 `passVanillaCheck()` 只校验 `LAUNCH_GROUPS`（关卡 / 机关 / 核心组件）——
+  材质、音效、天空盒常被玩家主动替换，不拦启动。`launchMap()` 不校验。不一致就弹
+  `src/components/VanillaGuard.tsx`：「仍然启动 / 去补丁页恢复 / 取消」。**没挂这个对话框的窗口（TAS 编辑器）会跳过校验**，
+  否则 `await` 永远等不到人点按钮。
+- **补丁页卡片**（`views/components/VanillaAssets.tsx`）：全部分组的状态，可以单组或全部恢复；恢复走普通的资源导入
+  （`importFromUrl`，进度在「下载任务」页），游戏运行时禁用。x-patch 只覆盖包里的文件，原版里没有的文件不动。
+- **重新生成清单**：`powershell -File tools/gen-vanilla-assets.ps1 -SourceDir <解压好的原版游戏>`；换原版游戏包时要同时更新
+  下载站上的各原版补丁包，再跑 `cargo test --lib vanilla`（各组文件数必须与补丁包一致）。
 
 ## 制图工具（Blender + BBP）
 
@@ -262,6 +237,20 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 - 界面：启动器设置页的「网络」卡片 → `src/components/ProxyDialog.tsx`（代理 + 下载站域名）。
   「测试连接」由 Rust `test_network_config` 用**草稿**配置请求 `<选中的域名>/patches`（`hubUrlFor()`），
   不保存也能试；同一弹窗里换域名也会直接打在草稿域名上。
+
+## 更新日志写作规范（release-notes）
+
+`release-notes/<版本>.md` 同时是 GitHub release 正文和启动器「发现新版本」弹窗里的内容，面向普通玩家。
+格式（标题、条目语法）见 `release-notes/README.md`；**措辞**按以下规则：
+
+- **用书面语，不用口语**。不写「了」字收尾的口头叙述、语气词、反问、感叹号、玩笑；不写「不用再……」「就行」「啦」之类的说法。
+  示例：写「新增 BLinguist 一键安装」，不写「现在可以一键装多语言 mod 了！」。
+- **每条一句话说明改了什么、对玩家有什么影响**，以动词或名词短语开头（「新增……」「修复……的问题」「……改为……」）。
+  原因只在玩家需要知道时写，一句为限。
+- **不写实现细节**：不出现内部文件名、函数名、Rust / React 等技术名词、提交号；必须提到的文件（如 `Bin/Player.ini`）用代码格式。
+- **术语统一**：「启动器」「资源站」「新 Player」「BML+」「单文件版」「安装版」；数字与单位之间留空格（`5 MB`）。
+- **只写这一版相对上一版的变化**，不写开发过程、试错和撤回的改动。
+- 文件必须以换行结尾（CI 用它生成 `$GITHUB_OUTPUT`，缺换行会发版失败）。
 
 ## Operational gotchas
 

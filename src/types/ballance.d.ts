@@ -3,6 +3,10 @@ type InstanceData = {
   playerType: "original" | "new";
   /** 新 Player 还认 [Graphics] 下的渲染选项（0.3.9 起不认，见 Rust player_info） */
   playerRenderOptions: boolean;
+  /** 新 Player 的版本（如 0.3.9）；原版或读不出版本信息时为空 */
+  playerVersion?: string;
+  /** 当前生效的加载器版本（如 0.3.14）；没装或读不出时为空 */
+  modLoaderVersion?: string;
   modLoaderType: "none" | "bml" | "bmlp";
   modLoaderEnabled: boolean;
   options: BallanceOptions;
