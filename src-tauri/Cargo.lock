@@ -3831,7 +3831,7 @@ dependencies = [
 
 [[package]]
 name = "rockoon"
-version = "2.8.12"
+version = "2.8.13"
 dependencies = [
  "arboard",
  "brotli-decompressor 4.0.3",
@@ -3855,6 +3855,8 @@ dependencies = [
  "tauri-plugin-upload",
  "thiserror 2.0.21",
  "ureq",
+ "webview2-com",
+ "windows-core",
  "windows-sys 0.61.2",
  "zip",
 ]
