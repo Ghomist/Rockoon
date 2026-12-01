@@ -66,6 +66,9 @@ export default function GameConfig() {
   const selectedInstanceData = useAppStore(s => s.selectedInstanceData);
   // 装了「新 Player」才会读 Bin/Player.ini：没装时写 ini 的选项一律不显示
   const newPlayer = selectedInstanceData?.playerType === "new";
+  // 新 Player 0.3.9 起不再读 [Graphics] 下的渲染选项（抗锯齿、顶点缓存、像素格式和「高级」整段），
+  // 没有就不显示；分辨率 / 全屏 / 色深 / 驱动照旧
+  const renderOptions = !!selectedInstanceData?.playerRenderOptions;
   const [launchConfig, setLaunchConfig] = useState<BallanceLaunchConfig>();
   const [launchConfigPath, setLaunchConfigPath] = useState("");
 
@@ -206,7 +209,9 @@ export default function GameConfig() {
       icon: Bug,
       badge: t("common.advanced")
     }
-  ].filter(item => newPlayer || !INI_ONLY_SECTIONS.includes(item.id));
+  ]
+    .filter(item => newPlayer || !INI_ONLY_SECTIONS.includes(item.id))
+    .filter(item => renderOptions || item.id !== "advanced");
 
   const displaySchema: (Schema & SchemaItem)[] = [
     {
@@ -337,7 +342,8 @@ export default function GameConfig() {
     }
   ];
 
-  const graphicsSchema: (Schema & SchemaItem)[] = [
+  /** `renderOption`：渲染选项，Player 不认时隐藏（见上面 renderOptions） */
+  const graphicsSchema: (Schema & SchemaItem & { renderOption?: boolean })[] = [
     {
       label: t("gameConfig.graphics.driver.label"),
       type: "number",
@@ -347,7 +353,8 @@ export default function GameConfig() {
       label: t("gameConfig.graphics.antialias.label"),
       tip: t("gameConfig.graphics.antialias.tip"),
       type: "number",
-      field: cfgField("Graphics", "Antialias")
+      field: cfgField("Graphics", "Antialias"),
+      renderOption: true
     },
     {
       label: t("gameConfig.graphics.bitsPerPixel.label"),
@@ -359,17 +366,20 @@ export default function GameConfig() {
       label: t("gameConfig.graphics.vertexCache.label"),
       tip: t("gameConfig.graphics.vertexCache.tip"),
       type: "number",
-      field: cfgField("Graphics", "VertexCache")
+      field: cfgField("Graphics", "VertexCache"),
+      renderOption: true
     },
     {
       label: t("gameConfig.graphics.spriteVideoFormat.label"),
       type: "input",
-      field: cfgField("Graphics", "SpriteVideoFormat")
+      field: cfgField("Graphics", "SpriteVideoFormat"),
+      renderOption: true
     },
     {
       label: t("gameConfig.graphics.textureVideoFormat.label"),
       type: "input",
-      field: cfgField("Graphics", "TextureVideoFormat")
+      field: cfgField("Graphics", "TextureVideoFormat"),
+      renderOption: true
     }
   ];
 
@@ -605,12 +615,16 @@ export default function GameConfig() {
                 title={t("gameConfig.nav.graphics")}
                 icon={ImageIcon}
               >
-                <NFormWrapper schema={graphicsSchema} />
+                <NFormWrapper
+                  schema={graphicsSchema.filter(
+                    item => renderOptions || !item.renderOption
+                  )}
+                />
               </FormSection>
             </section>
           )}
 
-          {newPlayer && (
+          {newPlayer && renderOptions && (
             <section
               id="section-advanced"
               data-section

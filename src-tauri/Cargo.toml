@@ -1,6 +1,6 @@
 [package]
 name = "rockoon"
-version = "2.8.12"
+version = "2.8.13"
 description = "an all-in-one manager for ballance"
 authors = ["Ghomist"]
 edition = "2021"
@@ -73,3 +73,8 @@ lto = true
 opt-level = 2
 panic = "abort"
 strip = true
+
+# 窗口藏起来 / 最小化时把 WebView2 的内存目标调低（common/webview_memory.rs）；版本跟 tauri（wry）用的保持一致
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"

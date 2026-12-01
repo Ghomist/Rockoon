@@ -368,6 +368,12 @@
 .bg-float {
   animation: bg-float 50s linear infinite;
 }
+/* 窗口不在前台（失焦 / 最小化 / 启动游戏后藏起来）：所有 CSS 动画原地暂停，见 utils/activity.ts */
+:root[data-idle] *,
+:root[data-idle] *::before,
+:root[data-idle] *::after {
+  animation-play-state: paused !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .bg-drift-a,
   .bg-drift-b,

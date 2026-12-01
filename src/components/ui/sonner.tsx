@@ -5,11 +5,13 @@ import {
   OctagonXIcon,
   TriangleAlertIcon
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { usePrefStore } from "@/stores/pref";
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
+  // 跟着启动器自己的明暗设置走（以前读 next-themes，但没挂它的 Provider，永远是跟随系统）
+  const pref = usePrefStore(s => s.theme);
+  const theme = pref === "auto" ? "system" : pref;
 
   // 点 toast 任意位置就关掉：转给它自带的关闭按钮（需要 closeButton）。
   // toast 里的按钮（操作、关闭本身）照常走自己的点击。
@@ -25,7 +27,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <div className="contents" onClick={dismissOnClick}>
       <Sonner
-        theme={theme as ToasterProps["theme"]}
+        theme={theme}
         className="toaster group"
         toastOptions={{ className: "cursor-pointer" }}
         icons={{

@@ -175,7 +175,6 @@ export default function Settings() {
       options: (
         [
           "isometric",
-          "rolling",
           "balls",
           "aurora",
           "hexagon",

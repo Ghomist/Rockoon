@@ -681,3 +681,7 @@
 | 19:59 | Session end: 11 writes across 4 files (fs.rs, index.ts, shots.mjs, eval.mjs) | 9 reads | ~6983 tok |
 
 | 01:51 | 首页加「快速设置」：全屏/窗口（新 Player 的 Player.ini）、解锁全部关卡、BLinguist 一键安装 + 语言下拉 | src/views/components/QuickSettings.tsx, src/services/blinguist.ts, src/views/Start.tsx, i18n | tsc + eslint 通过，未在真机界面验证 | ~25k |
+| 08:31 | 新 Player 检测改看 exe 内容（Player.ini / Kakuty）；失焦暂停动效、路块背景改 GPU 平移、隐藏/最小化时 WebView2 内存目标调低 | commands/ballance.rs, common/webview_memory.rs, utils/activity.ts, AppBackground.tsx, BallanceBackgrounds.tsx, styles.css, instance.ts, patches.ts | cargo check/test + tsc + eslint 通过，未实测资源占用 | ~60k |
+| 08:39 | 核实内置游戏包 Player 是新 Player 0.3.9；下载 GitHub 全部 release 验证判据，is_new_player 加 UTF-16 Player.ini | commands/ballance.rs | cargo test 通过 | ~30k |
+| 08:51 | is_new_player 改为 player_info（newPlayer + renderOptions）；设置页按 renderOptions 隐藏 17 个渲染选项；路块背景改静止；删除轨道滚球背景（pref 里的 rolling 回落默认） | ballance.rs, GameConfig.tsx, BallanceBackgrounds.tsx, AppBackground.tsx, pref.ts, Settings.tsx | tsc + cargo test 通过 | ~40k |
+| 09:03 | 整体优化：日志按 Rust 级别过滤再转发（新增 log_level 命令，log 改 async）；游戏进程轮询只在运行时开；背景组件按需 lazy（App 包 210→75kB）；Toaster 跟随启动器明暗并去掉 next-themes | logger.ts, App.tsx, AppBackground.tsx, sonner.tsx, commands/app.rs | tsc/eslint/cargo test 33 通过 | ~40k |

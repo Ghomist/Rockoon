@@ -23,15 +23,6 @@ const checklists: {
   bmlp: [
     ["BuildingBlocks/BMLPlus.dll", "BuildingBlocks/BMLPlus.dll.disable"],
     "ModLoader/"
-  ],
-  newPlayer: [
-    {
-      name: "Bin/Player.exe",
-      validator: ({ size }) => {
-        // Ballance 原版 Player 大小，新版 Player 大小必小于此值
-        return size !== 155648;
-      }
-    }
   ]
 };
 type ChecklistType = keyof typeof checklists;
@@ -128,8 +119,10 @@ const getInstanceData = async (
     bmlpOn || (!bmlOn && bmlp) ? "bmlp" : bml ? "bml" : "none";
   instance.modLoaderEnabled = bmlOn || bmlpOn;
 
-  const newPlayer = await checkFiles(baseFolder, "newPlayer");
-  instance.playerType = newPlayer ? "new" : "original";
+  const playerExe = await join(baseFolder, "Bin", "Player.exe");
+  const player = await backend.playerInfo(playerExe);
+  instance.playerType = player.newPlayer ? "new" : "original";
+  instance.playerRenderOptions = player.renderOptions;
 
   return instance;
 };

@@ -1,9 +1,11 @@
 use crate::common::exception::{RcError, RcResult, RcResultWith};
+use crate::common::webview_memory;
 use log::{log, log_enabled, Level};
 use sha2::{Digest, Sha256};
 use tauri::{command, AppHandle, Manager, Runtime, WebviewWindow, Window};
 
-#[command]
+// 同步 command 跑在主线程：日志写 stderr 也算 IO，走 async 免得卡界面
+#[command(async)]
 pub fn log(level: String, msg: String) -> RcResult {
     let level = match level.as_str() {
         "error" => Level::Error,
@@ -27,9 +29,17 @@ pub fn log(level: String, msg: String) -> RcResult {
     Ok(())
 }
 
+/// Rust 这边实际会记下的最详细级别（`RUST_LOG`，默认只有 error）。
+/// 前端据此直接跳过不会被记录的 console 调用，免得每条日志都白走一趟 IPC。
+#[command]
+pub fn log_level() -> String {
+    log::max_level().to_string().to_lowercase()
+}
+
 #[command]
 pub fn hide_window<R: Runtime>(window: Window<R>) -> RcResult {
     window.hide()?;
+    webview_memory::set_low(&window, true);
     Ok(())
 }
 
@@ -45,6 +55,7 @@ pub fn show_window<R: Runtime>(window: Window<R>) -> RcResult {
 /// 窗口只 show 不 focus 的话经常就叠在浏览器后面，看起来像“什么都没发生”。
 /// Windows 的前台窗口锁会拒后台进程抢焦点，所以再等一拍确认一下，没抢到就闪任务栏。
 pub fn raise_window<R: Runtime>(window: &Window<R>) {
+    webview_memory::set_low(window, false);
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
@@ -60,6 +71,7 @@ pub fn toggle_window<R: Runtime>(window: Window<R>) -> RcResult {
     let visible = window.is_visible()?;
     if visible {
         window.hide()?;
+        webview_memory::set_low(&window, true);
     } else {
         raise_window(&window);
     }

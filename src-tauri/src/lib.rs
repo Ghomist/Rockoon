@@ -2,7 +2,7 @@ mod ballance;
 mod commands;
 mod common;
 
-use tauri::{AppHandle, Builder, Manager};
+use tauri::{AppHandle, Builder, Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -36,8 +36,18 @@ pub fn run() {
             std::thread::spawn(commands::lite_update::cleanup_old_exe);
             Ok(())
         })
+        // 最小化 / 还原：Resized 时看一眼是不是最小化了（common/webview_memory.rs）
+        .on_window_event(|window, event| {
+            if let WindowEvent::Resized(_) = event {
+                if window.label() == "main" && window.is_visible().unwrap_or(true) {
+                    let minimized = window.is_minimized().unwrap_or(false);
+                    common::webview_memory::set_low(window, minimized);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app::log,
+            commands::app::log_level,
             commands::app::hide_window,
             commands::app::show_window,
             commands::app::toggle_window,
@@ -109,6 +119,7 @@ pub fn run() {
             commands::ballance::save_launch_config,
             commands::ballance::read_mod_config,
             commands::ballance::save_mod_config,
+            commands::ballance::player_info,
             commands::brp::validate_brp,
             commands::brp::import_brp,
             commands::brp::start_brp_import,
@@ -126,6 +137,7 @@ fn show_singleton_window(app: &AppHandle) {
         return;
     };
 
+    common::webview_memory::set_low(&window, false);
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();

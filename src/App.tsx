@@ -18,6 +18,7 @@ import { AppRoutes } from "@/routers";
 import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
 import { isMac } from "@/utils/platform";
+import { watchWindowActivity } from "@/utils/activity";
 import { cn } from "@/lib/utils";
 import { useAccent, useDarkMode } from "@/utils/theme";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -87,15 +88,20 @@ function MainLayout() {
     usePrefStore.setState({ route: location.pathname });
   }, [location.pathname]);
 
-  // Poll running-instance status every second.
+  // 窗口不在前台时停掉动效（utils/activity.ts）
+  useEffect(() => watchWindowActivity(), []);
+
+  // 游戏在跑时每秒看一眼它退了没有、顺带累计游戏时长；没在跑就不轮询
+  const runningPid = useAppStore(s => s.runningInstancePid);
   const updateRunningTime = useAppStore(s => s.updateInstanceRunningTime);
   useEffect(() => {
+    if (!runningPid) return;
     const id = setInterval(() => {
-      checkRunningInstance();
+      void checkRunningInstance();
       if (useAppStore.getState().runningInstancePid) updateRunningTime(30);
     }, 1000);
     return () => clearInterval(id);
-  }, [updateRunningTime]);
+  }, [runningPid, updateRunningTime]);
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">

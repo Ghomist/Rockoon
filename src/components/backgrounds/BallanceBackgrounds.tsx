@@ -23,7 +23,7 @@ export function AuroraBackground() {
   );
 }
 
-/** 路块：等距视角的方块阵列（启动器 logo 里那个箱子），整体极慢地斜向平移 */
+/** 路块：等距视角的方块阵列（启动器 logo 里那个箱子），静止不动 */
 export function IsometricBackground() {
   const id = useId().replace(/:/g, "");
   const a = 26; // 菱形边长
@@ -71,116 +71,10 @@ export function IsometricBackground() {
           {cube(W, 2.5 * a)}
           {cube(0, -0.5 * a)}
           {cube(W, -0.5 * a)}
-          {/* 平移刚好一个周期，循环无缝 */}
-          <animateTransform
-            attributeName="patternTransform"
-            type="translate"
-            from="0 0"
-            to={`${W} ${H}`}
-            dur="120s"
-            repeatCount="indefinite"
-          />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${id})`} stroke="none" />
     </svg>
-  );
-}
-
-const RAILS = [
-  {
-    d: "M -120 760 C 300 620, 520 920, 880 720 S 1380 500, 1720 660",
-    dur: 34,
-    begin: 0
-  },
-  {
-    d: "M -120 250 C 260 380, 600 120, 940 260 S 1420 430, 1720 290",
-    dur: 42,
-    begin: -18
-  }
-];
-
-/** 轨道：两条弯曲的铁轨（双轨 + 枕木），木球沿着轨道慢慢滚过去 */
-export function RollingBackground() {
-  return (
-    <svg
-      className="absolute inset-0 size-full"
-      viewBox="0 0 1600 1000"
-      preserveAspectRatio="xMidYMid slice"
-    >
-      {RAILS.map((rail, i) => (
-        <g key={i} fill="none">
-          {/* 枕木 */}
-          <path
-            d={rail.d}
-            className="stroke-primary/[0.1]"
-            strokeWidth={26}
-            strokeDasharray="3 24"
-          />
-          {/* 双轨：粗线上再盖一条背景色细线，中间空出来就是两根轨 */}
-          <path
-            d={rail.d}
-            className="stroke-primary/[0.22] dark:stroke-primary/[0.24]"
-            strokeWidth={16}
-          />
-          <path d={rail.d} stroke="var(--background)" strokeWidth={12} />
-          <Ball path={rail.d} dur={rail.dur} begin={rail.begin} />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function Ball({
-  path,
-  dur,
-  begin
-}: {
-  path: string;
-  dur: number;
-  begin: number;
-}) {
-  return (
-    <g className="opacity-75 dark:opacity-85">
-      <animateMotion
-        path={path}
-        dur={`${dur}s`}
-        begin={`${begin}s`}
-        repeatCount="indefinite"
-        rotate="auto"
-      />
-      {/* 投影 */}
-      <ellipse cx={3} cy={4} rx={16} ry={15} className="fill-primary/10" />
-      <g>
-        <animateTransform
-          attributeName="transform"
-          type="rotate"
-          from="0"
-          to="360"
-          dur="2.6s"
-          repeatCount="indefinite"
-        />
-        <circle
-          r={15}
-          fill="var(--background)"
-          className="stroke-primary/60"
-          strokeWidth={1.5}
-        />
-        {/* 木球的纹路 */}
-        <path
-          d="M -6 -13.5 Q 6 0 -6 13.5"
-          className="stroke-primary/50"
-          strokeWidth={1.2}
-          fill="none"
-        />
-        <path
-          d="M 4 -14.5 Q 14 0 4 14.5"
-          className="stroke-primary/35"
-          strokeWidth={1}
-          fill="none"
-        />
-      </g>
-    </g>
   );
 }
 

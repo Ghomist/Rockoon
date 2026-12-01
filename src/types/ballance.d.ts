@@ -1,6 +1,8 @@
 type InstanceData = {
   path: string;
   playerType: "original" | "new";
+  /** 新 Player 还认 [Graphics] 下的渲染选项（0.3.9 起不认，见 Rust player_info） */
+  playerRenderOptions: boolean;
   modLoaderType: "none" | "bml" | "bmlp";
   modLoaderEnabled: boolean;
   options: BallanceOptions;

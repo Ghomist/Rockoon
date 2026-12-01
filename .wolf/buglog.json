@@ -1355,6 +1355,30 @@
       "related_bugs": [],
       "occurrences": 1,
       "last_seen": "2026-12-01T02:30:00.000Z"
+    },
+    {
+      "id": "bug-086",
+      "timestamp": "2026-12-01T10:00:00.000Z",
+      "error_message": "D:\\BallanceFull 装了新 Player 却被识别成原版 Player",
+      "file": "src/backend/instance.ts",
+      "root_cause": "按 Player.exe 大小 != 155648 判断新 Player；新 Player 0.3.9 的 vc6 构建正好也是 155648 字节（内置原版游戏包里带的就是它）。patches.ts 的 detectPlayer 同样问题",
+      "fix": "新增 Rust 命令 is_new_player：exe 内容含 ASCII 'Player.ini' 或 UTF-16 'Kakuty'（版本信息公司名）即为新 Player；instance.ts / patches.ts 都改用它",
+      "tags": ["player", "detection", "instance", "patches"],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": "bug-087",
+      "timestamp": "2026-12-01T10:00:00.000Z",
+      "error_message": "用户反馈启动器常驻时 CPU、内存占用高",
+      "file": "src/components/backgrounds/BallanceBackgrounds.tsx",
+      "root_cause": "默认路块背景用 SVG animateTransform 动 patternTransform，每帧 CPU 重画整窗；所有背景动效在失焦、最小化、启动游戏后隐藏时照跑；WebView2 隐藏时内存不回收",
+      "fix": "路块背景改 CSS transform 平移（GPU 合成）；utils/activity.ts 失焦即 data-idle 暂停全部 CSS 动画、暂停 SMIL、卸掉 canvas/定时器类背景；隐藏/最小化时 WebView2 内存目标调为 Low",
+      "tags": ["performance", "cpu", "memory", "webview2", "animation"],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-12-01T10:00:00.000Z"
     }
   ]
 }

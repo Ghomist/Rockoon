@@ -82,6 +82,8 @@ export type LiteUpdateProgress = {
 
 const common = {
   log: (level: LogLevel, msg: string) => invoke("log", { level, msg }),
+  /** Rust 实际会记录的最详细级别：`off` 或某个 LogLevel */
+  logLevel: () => invoke<LogLevel | "off">("log_level"),
   hideWindow: () => invoke("hide_window"),
   showWindow: () => invoke("show_window"),
   toggleWindow: () => invoke("toggle_window"),
@@ -126,7 +128,12 @@ const ballance = {
   readModConfig: (path: string) =>
     invoke<ModConfig>("read_mod_config", { path }),
   saveModConfig: (path: string, config: ModConfig) =>
-    invoke<undefined>("save_mod_config", { config, path })
+    invoke<undefined>("save_mod_config", { config, path }),
+  /** `Bin/Player.exe`：是不是新 Player、认不认渲染选项（看文件内容，不看大小；文件不在算原版） */
+  playerInfo: (path: string) =>
+    invoke<{ newPlayer: boolean; renderOptions: boolean }>("player_info", {
+      path
+    })
 };
 
 const fs = {

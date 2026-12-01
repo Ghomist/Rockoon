@@ -29,7 +29,15 @@
 
 - **BLinguist / 首页快速设置（2026-12-01）**：BLinguist 在下载站是资源 id 24（`/packages?q=名字` 能搜 id）。配置 `ModLoader/Configs/BLinguist.cfg` 的 `Core { B Enable / S Language }`；装了但没进过游戏时 cfg 不存在，要自己按 BML 格式写一份最小的。后端 `read_mod_config` 会跳过文件第一行（BML 的头注释），`save_mod_config` 不写头。`backend.enable(dir, name)` 要传带 `.disable` 的文件名。仓库文件是 CRLF（autocrlf），PowerShell 里拼替换锚点要按 `\r\n` 来。
 
+- **新 Player（doyaGu/BallancePlayer）特征（2026-12-01 核过 GitHub v0.3.0~v0.3.9 全部 release）**：版本信息公司名都是 UTF-16 `Kakuty`；`Player.ini` 字符串 v0.3.3 起才有（v0.3.0 没有）。内置原版游戏包（ballance-original.zip）的 `Bin/Player.exe` 其实就是新 Player 0.3.9 vc6（155648 字节，带 ConfigTool.exe + Player.ini）。0.3.9 去掉了 Graphics 下 17 个高级键（DisableDithering、Antialias、*VideoFormat 等），只剩 Driver/BitsPerPixel/Width/Height/FullScreen；0.3.3~0.3.8 还认。
+
+- **日志转发**：Rust 用 env_logger，默认只记 error（release 还是 windows_subsystem，没控制台）。前端 `utils/logger.ts` 启动时问 `log_level`，只转发会被记录的级别。背景组件在 `AppBackground.tsx` 里逐个 lazy，新增背景照这个写法加。
+
 ## Do-Not-Repeat
+
+- [2026-12-01] 别对目录整体跑 prettier / 对 lib.rs 跑 rustfmt（会顺着 mod 格式化全部 Rust 文件、并把 CRLF 改成 LF，git status 冒出几十个只改了换行的文件）；只格式化自己改过的文件，事后用 git status（不是 git diff）核对。PowerShell 里别把函数命名为 `R`（是 Invoke-History 的别名）。
+
+- [2026-12-01] 别再用文件大小判断新 Player（vc6 构建 = 原版 155648 字节）；用后端 `is_new_player`（看 exe 内容）。在 src-tauri 跑 `cargo fmt` 会改一堆无关文件，只格式化自己改的或事后 checkout 回去。新加背景动效别用 SMIL 动整层 pattern，用 CSS transform；JS 驱动的要接 `useWindowActive()`。
 
 - [2026-11-27] HMR 改过 store 之后整页刷新也可能出现两份 `stores/app.ts`（一份带 `?t=`），表现为卡在开屏（booted 设到了另一份上）。验证前先查 `performance.getEntriesByType("resource")` 有没有重复的 store URL，有就重启 dev server（TaskStop 不会杀掉子进程：按 1420 端口找 node 进程 + rockoon.exe 再 taskkill）。Git Bash 里给 node 脚本传 `/game` 这类参数记得 `MSYS_NO_PATHCONV=1`。
 

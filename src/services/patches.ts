@@ -379,21 +379,17 @@ export function isSecondaryPlayer(key: string): boolean {
   return isPlayerPatch(key) && key !== DEFAULT_PLAYER_KEY;
 }
 
-/** 原版 Ballance 的 Player.exe 大小；存在且不等于它 = 装了新 Player */
-const VANILLA_PLAYER_SIZE = 155648;
-
 /**
  * 新 Player 装了没装。
  *
- * 不看安装标记（两种构建的 marker 都是 Bin/Player.exe，没区分度），而是直接看
- * 文件在不在、大小是不是原版那份 —— 和启动器选实例时的判定一致。
- * 注意：手动丢进去的 Player.exe 也会被认成装了（故意如此，对玩家更直观）。
+ * 不看安装标记（两种构建的 marker 都是 Bin/Player.exe，没区分度），也不看大小
+ * （vc6 构建和原版一样大），而是让后端看 exe 内容 —— 和启动器选实例时的判定一致。
+ * 注意：手动丢进去的新 Player 也会被认成装了（故意如此，对玩家更直观）。
  */
 export async function detectPlayer(instancePath: string): Promise<boolean> {
   try {
     const exe = await join(instancePath, "Bin", "Player.exe");
-    if (!(await backend.exists(exe))) return false;
-    return (await backend.size(exe)) !== VANILLA_PLAYER_SIZE;
+    return (await backend.playerInfo(exe)).newPlayer;
   } catch {
     return false;
   }

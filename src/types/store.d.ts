@@ -71,7 +71,6 @@ type PreferenceStore = {
     | "hexagon"
     | "aurora"
     | "isometric"
-    | "rolling"
     | "balls";
 
   /** 下载站索引过期时间（分钟） */

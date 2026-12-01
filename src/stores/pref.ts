@@ -55,6 +55,14 @@ const persisted = storage.getWithDefault<PreferenceStore>(
 const normalizeProxyMode = (mode?: string): DownloadProxyMode =>
   mode === "custom" || mode === "direct" ? mode : "system";
 
+/** 已经去掉的背景（轨道滚球）换回默认 */
+const normalizeBackground = (
+  type?: string
+): PreferenceStore["backgroundType"] =>
+  !type || type === "rolling"
+    ? defaultState.backgroundType
+    : (type as PreferenceStore["backgroundType"]);
+
 /** 下载站域名也兜一下，别让手改的 localStorage 把地址拼空 */
 const normalizeOriginMode = (mode?: string): DownloadOriginMode =>
   mode === "mirror" ? "mirror" : "primary";
@@ -65,6 +73,7 @@ export const usePrefStore = create<PrefStore>()(
     ...persisted,
     downloadProxyMode: normalizeProxyMode(persisted.downloadProxyMode),
     downloadOriginMode: normalizeOriginMode(persisted.downloadOriginMode),
+    backgroundType: normalizeBackground(persisted.backgroundType),
     save: () => storage.set(PREF_STORE_KEY, get()),
     restore: () => {
       storage.set(PREF_STORE_KEY, {});
