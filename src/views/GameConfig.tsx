@@ -25,6 +25,7 @@ import NFormWrapper, {
 } from "@/views/components/NFormWrapper";
 import FormSection from "@/views/components/FormSection";
 import PageHeader from "@/views/components/PageHeader";
+import ResolutionSelect from "@/views/components/ResolutionSelect";
 import SettingsNav, { type NavItem } from "@/views/components/SettingsNav";
 import VirtualKeyboard from "@/views/components/VirtualKeyboard";
 import { getKeyName } from "@/views/components/key";
@@ -216,9 +217,27 @@ export default function GameConfig() {
   const displaySchema: (Schema & SchemaItem)[] = [
     {
       label: t("gameConfig.graphics.resolution.label"),
-      type: "number-pair",
-      field: cfgField("Graphics", "Width"),
-      field2: cfgField("Graphics", "Height")
+      type: "custom",
+      render: () => (
+        <ResolutionSelect
+          value={{
+            width: launchConfig.Graphics.Width,
+            height: launchConfig.Graphics.Height
+          }}
+          unlockWidescreen={launchConfig.Game.UnlockWidescreen}
+          unlockHighResolution={launchConfig.Game.UnlockHighResolution}
+          onChange={({ width, height }) =>
+            setLaunchConfig(prev =>
+              prev
+                ? {
+                    ...prev,
+                    Graphics: { ...prev.Graphics, Width: width, Height: height }
+                  }
+                : prev
+            )
+          }
+        />
+      )
     },
     {
       label: t("gameConfig.graphics.fullScreen.label"),

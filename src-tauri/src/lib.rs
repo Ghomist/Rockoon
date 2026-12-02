@@ -56,6 +56,7 @@ pub fn run() {
             commands::app::read_clipboard_map,
             commands::app::app_dir,
             commands::app::capabilities,
+            commands::app::display_resolutions,
             commands::fs::open_in_explorer,
             commands::fs::open,
             commands::fs::exists,

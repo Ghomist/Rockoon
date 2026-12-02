@@ -194,3 +194,62 @@ pub fn capabilities() -> Capabilities {
         portable_update: portable,
     }
 }
+
+/// 一个显示分辨率
+#[derive(serde::Serialize, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
+pub struct Resolution {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// 系统（主显示器）支持的分辨率，去重后从大到小排列，过滤掉小于 640×480 的。
+///
+/// Windows 用 `EnumDisplaySettingsW` 枚举显卡驱动报告的全部模式（同一分辨率不同刷新率 / 色深会出现多次）。
+/// 其它平台（macOS 上游戏跑在 Wine 里）不枚举，返回空数组，由前端退回常见分辨率列表。
+#[command(async)]
+pub fn display_resolutions() -> Vec<Resolution> {
+    let mut modes = enum_display_modes();
+    modes.retain(|r| r.width >= 640 && r.height >= 480);
+    modes.sort_unstable_by(|a, b| b.cmp(a));
+    modes.dedup();
+    modes
+}
+
+#[cfg(windows)]
+fn enum_display_modes() -> Vec<Resolution> {
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW};
+
+    let mut out = Vec::new();
+    let mut index = 0u32;
+    loop {
+        // SAFETY: DEVMODEW 是纯数据结构，全零后填好 dmSize 即可传给 API
+        let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
+        mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+        if unsafe { EnumDisplaySettingsW(std::ptr::null(), index, &mut mode) } == 0 {
+            break;
+        }
+        out.push(Resolution {
+            width: mode.dmPelsWidth,
+            height: mode.dmPelsHeight,
+        });
+        index += 1;
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn enum_display_modes() -> Vec<Resolution> {
+    Vec::new()
+}
+
+#[cfg(test)]
+mod display_tests {
+    /// 手动看本机能枚举出哪些分辨率：cargo test --lib prints_display_modes -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn prints_display_modes() {
+        for r in super::display_resolutions() {
+            println!("{}x{}", r.width, r.height);
+        }
+    }
+}

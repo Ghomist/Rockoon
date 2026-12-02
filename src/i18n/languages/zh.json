@@ -929,7 +929,13 @@
     },
     "graphics": {
       "resolution": {
-        "label": "分辨率"
+        "label": "分辨率",
+        "pick": "选择分辨率",
+        "current": "当前",
+        "onlyClassic": "4:3 比例",
+        "onlyLow": "不高于 1600×1200",
+        "separator": "、",
+        "hint": "当前仅列出 {limits} 的分辨率。可在「兼容性」中开启「去除高宽限制」「允许高分辨率」显示更多。"
       },
       "fullScreen": {
         "label": "全屏模式"

@@ -807,7 +807,13 @@
         "label": "Force software rendering"
       },
       "resolution": {
-        "label": "Resolution"
+        "label": "Resolution",
+        "pick": "Select a resolution",
+        "current": "current",
+        "onlyClassic": "4:3",
+        "onlyLow": "no larger than 1600×1200",
+        "separator": " and ",
+        "hint": "Showing only resolutions that are {limits}. Turn on \"Unlock widescreen mode\" or \"Unlock high resolution\" under Compatibility to see more."
       },
       "fullScreen": {
         "label": "Fullscreen mode"

@@ -107,6 +107,9 @@ const common = {
    * 用来自动认出「绿色版」：游戏和启动器放同一层时一进启动器就直接用它。
    */
   appDir: () => invoke<string>("app_dir"),
+  /** 系统（主显示器）支持的分辨率，从大到小；macOS 上为空数组（前端用常见列表兜底） */
+  displayResolutions: () =>
+    invoke<{ width: number; height: number }[]>("display_resolutions"),
   /** 这份产物怎么升级（安装版 / 单文件版） */
   capabilities: () => invoke<Capabilities>("capabilities"),
   /**

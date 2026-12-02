@@ -578,3 +578,5 @@
 - `src-tauri/src/commands/portable_update.rs` — 单文件版自更新（原 lite_update.rs，读 portable.json）
 - `src/services/vanilla.ts` — 原版素材分组 → 资源站资源 id，restoreVanillaGroup (~900 tok)
 - `src/views/components/VanillaAssets.tsx` — 补丁页原版素材卡片（按组校验 / 恢复）(~1800 tok)
+- `src/utils/resolution.ts` — 分辨率比例标签（aspectLabel，按常见比例容差匹配）、4:3 / 高分辨率判断、常见分辨率兜底表
+- `src/views/components/ResolutionSelect.tsx` — 游戏选项的分辨率下拉（系统模式 + 按 Player.ini 解锁项过滤）
