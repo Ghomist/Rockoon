@@ -346,9 +346,9 @@ export default function Start() {
                 key={link.route}
                 type="button"
                 onClick={() => navigate(link.route)}
-                className="group flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/35 hover:bg-card/95 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/40 hover:bg-accent/40 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors duration-150 group-hover:bg-primary/18">
                   <Icon className="size-5" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -357,7 +357,7 @@ export default function Start() {
                     {t(link.desc)}
                   </span>
                 </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/50 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
               </button>
             );
           })}
