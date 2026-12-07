@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
 export function AuroraBackground() {
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <div className="bg-drift-a absolute -top-[30%] -left-[15%] size-[70vmax] rounded-full bg-primary opacity-[0.2] blur-[110px] dark:opacity-[0.22]" />
+      <div className="bg-drift-a absolute -top-[30%] -left-[15%] size-[70vmax] rounded-full bg-primary opacity-[0.13] blur-[120px] dark:opacity-[0.15]" />
       <div
-        className="bg-drift-b absolute -right-[20%] -bottom-[35%] size-[65vmax] rounded-full opacity-[0.17] blur-[120px] dark:opacity-[0.18]"
+        className="bg-drift-b absolute -right-[20%] -bottom-[35%] size-[65vmax] rounded-full opacity-[0.11] blur-[130px] dark:opacity-[0.12]"
         style={{ background: "oklch(from var(--primary) l c calc(h + 55))" }}
       />
       <div
-        className="bg-drift-c absolute top-[30%] left-[40%] size-[35vmax] rounded-full opacity-[0.12] blur-[90px] dark:opacity-[0.13]"
+        className="bg-drift-c absolute top-[30%] left-[40%] size-[35vmax] rounded-full opacity-[0.08] blur-[100px] dark:opacity-[0.09]"
         style={{ background: "oklch(from var(--primary) l c calc(h - 40))" }}
       />
     </div>
@@ -26,7 +26,7 @@ export function AuroraBackground() {
 /** 路块：等距视角的方块阵列（启动器 logo 里那个箱子），静止不动 */
 export function IsometricBackground() {
   const id = useId().replace(/:/g, "");
-  const a = 26; // 菱形边长
+  const a = 34; // 菱形边长（放大一点避免太密显花）
   const W = a * Math.sqrt(3);
   const H = 3 * a;
 
@@ -43,11 +43,11 @@ export function IsometricBackground() {
         {/* 顶面最亮，左侧面次之，右侧面留空 —— 有一点立体感 */}
         <polygon
           points={`${top} ${ur} ${c} ${ul}`}
-          className="fill-primary/[0.06] dark:fill-primary/[0.07]"
+          className="fill-primary/[0.025] dark:fill-primary/[0.03]"
         />
         <polygon
           points={`${ul} ${c} ${bottom} ${ll}`}
-          className="fill-primary/[0.025] dark:fill-primary/[0.03]"
+          className="fill-primary/[0.01] dark:fill-primary/[0.015]"
         />
         <polygon
           points={`${top} ${ur} ${lr} ${bottom} ${ll} ${ul}`}
@@ -61,7 +61,7 @@ export function IsometricBackground() {
 
   return (
     <svg
-      className="absolute inset-0 size-full stroke-primary/[0.13] [mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black,transparent)] dark:stroke-primary/[0.12]"
+      className="absolute inset-0 size-full stroke-primary/[0.055] [mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black,transparent)] dark:stroke-primary/[0.06]"
       strokeWidth={1}
     >
       <defs>
