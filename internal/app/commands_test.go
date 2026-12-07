@@ -1,0 +1,171 @@
+package app
+
+import (
+	"archive/zip"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+
+	"rockoon/internal/assets"
+)
+
+func TestVanillaManifestCountsAndVerify(t *testing.T) {
+	var m vanillaManifest
+	if err := json.Unmarshal(assets.VanillaManifestJSON, &m); err != nil {
+		t.Fatalf("unmarshal manifest: %v", err)
+	}
+	counts := map[string]int{}
+	for rel := range m.Files {
+		if g := vanillaGroupOf(rel); g != "" {
+			counts[g]++
+		}
+	}
+	want := map[string]int{
+		"levels":   13,
+		"ph":       26,
+		"core":     12,
+		"textures": 81,
+		"sky":      60,
+		"sounds":   62,
+	}
+	for k, n := range want {
+		if counts[k] != n {
+			t.Fatalf("vanilla group %s count = %d, want %d", k, counts[k], n)
+		}
+	}
+
+	root := t.TempDir()
+	lvlDir := filepath.Join(root, "3D Entities", "Level")
+	_ = os.MkdirAll(lvlDir, 0o755)
+	_ = os.WriteFile(filepath.Join(lvlDir, "Level_01.NMO"), []byte("modified"), 0o644)
+
+	a := NewApp(nil)
+	res, err := a.VerifyVanilla(root, []string{"levels"})
+	if err != nil {
+		t.Fatalf("VerifyVanilla: %v", err)
+	}
+	if len(res) != 13 {
+		t.Fatalf("expected 13 mismatches, got %d", len(res))
+	}
+	foundMod, foundMiss := false, false
+	for _, s := range res {
+		if s.Path == "3D Entities/Level/Level_01.NMO" && s.Reason == "modified" {
+			foundMod = true
+		}
+		if s.Path == "3D Entities/Level/Level_02.NMO" && s.Reason == "missing" {
+			foundMiss = true
+		}
+	}
+	if !foundMod || !foundMiss {
+		t.Fatalf("expected both modified and missing: mod=%v miss=%v", foundMod, foundMiss)
+	}
+}
+
+func TestHashInstanceResources(t *testing.T) {
+	root := t.TempDir()
+	maps := filepath.Join(root, "ModLoader", "Maps", "sub")
+	mods := filepath.Join(root, "ModLoader", "Mods", "nested")
+	_ = os.MkdirAll(maps, 0o755)
+	_ = os.MkdirAll(mods, 0o755)
+
+	_ = os.WriteFile(filepath.Join(maps, "A.NMO"), []byte("abc"), 0o644)
+	_ = os.WriteFile(filepath.Join(maps, "b.cmo.disable"), []byte("abc"), 0o644)
+	_ = os.WriteFile(filepath.Join(maps, "readme.txt"), []byte("abc"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "ModLoader", "Mods", "M.bmodp"), []byte("abc"), 0o644)
+	_ = os.WriteFile(filepath.Join(mods, "deep.bmod"), []byte("abc"), 0o644)
+
+	a := NewApp(nil)
+	found := a.HashInstanceResources(root)
+	if len(found) != 3 {
+		t.Fatalf("expected 3 resources, got %d: %+v", len(found), found)
+	}
+	const shaAbc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	for _, rf := range found {
+		if rf.Sha256 != shaAbc {
+			t.Fatalf("unexpected sha256 for %s: %s", rf.Path, rf.Sha256)
+		}
+	}
+}
+
+func TestZipExtractStripCancelAndZipSlip(t *testing.T) {
+	dir := t.TempDir()
+	makeZip := func(name string, entries map[string][]byte) string {
+		p := filepath.Join(dir, name)
+		f, _ := os.Create(p)
+		zw := zip.NewWriter(f)
+		for k, v := range entries {
+			w, _ := zw.Create(k)
+			_, _ = w.Write(v)
+		}
+		zw.Close()
+		f.Close()
+		return p
+	}
+
+	// Strip top level + backslashes
+	z1 := makeZip("player.zip", map[string][]byte{
+		`BallancePlayer-0.3.9\Player.exe`: []byte("MZ"),
+	})
+	out1 := filepath.Join(dir, "out1")
+	_ = os.MkdirAll(out1, 0o755)
+	if cancelled, err := extractZipWith(z1, out1, true, nil, func(uint64, uint64) {}); err != nil || cancelled {
+		t.Fatalf("extractZipWith strip: err=%v cancelled=%v", err, cancelled)
+	}
+	if _, err := os.Stat(filepath.Join(out1, "Player.exe")); err != nil {
+		t.Fatalf("expected Player.exe after strip: %v", err)
+	}
+
+	// Cancel cleans up
+	out2 := filepath.Join(dir, "out2")
+	_ = os.MkdirAll(out2, 0o755)
+	cancel := &atomic.Bool{}
+	cancel.Store(true)
+	if cancelled, err := extractZipWith(z1, out2, true, cancel, func(uint64, uint64) {}); err != nil || !cancelled {
+		t.Fatalf("expected cancel: err=%v cancelled=%v", err, cancelled)
+	}
+	entries, _ := os.ReadDir(out2)
+	if len(entries) != 0 {
+		t.Fatalf("expected empty dir after cancel, got %d", len(entries))
+	}
+
+	// Zip-slip rejected
+	zBad := makeZip("evil.zip", map[string][]byte{"../evil.txt": []byte("boom")})
+	out3 := filepath.Join(dir, "out3")
+	_ = os.MkdirAll(out3, 0o755)
+	if _, err := extractZipWith(zBad, out3, false, nil, func(uint64, uint64) {}); err == nil {
+		t.Fatalf("expected zip-slip error")
+	}
+}
+
+func TestHelpersAndFsOps(t *testing.T) {
+	if !isVersionNewer("2.10.0", "2.9.0") || isVersionNewer("2.9.0", "2.9.0") || isVersionNewer("2.9", "2.9.1") {
+		t.Fatalf("isVersionNewer failed")
+	}
+	if s, tot, ok := parseContentRange("bytes 500-999/1000"); !ok || s != 500 || tot != 1000 {
+		t.Fatalf("parseContentRange failed: %d %d %v", s, tot, ok)
+	}
+
+	a := NewApp(nil)
+	dir := t.TempDir()
+	modTarget := filepath.Join(dir, "ModLoader", "Mods", "RockoonIO.bmodp")
+	if err := a.InstallRockoonMod(modTarget); err != nil {
+		t.Fatalf("InstallRockoonMod: %v", err)
+	}
+	if !a.Exists(modTarget) {
+		t.Fatalf("RockoonIO.bmodp not installed")
+	}
+	if err := a.Disable(filepath.Dir(modTarget), "RockoonIO.bmodp"); err != nil {
+		t.Fatalf("Disable: %v", err)
+	}
+	if !a.Exists(modTarget + ".disable") {
+		t.Fatalf("expected disabled file")
+	}
+	if err := a.Enable(filepath.Dir(modTarget), "RockoonIO.bmodp.disable"); err != nil {
+		t.Fatalf("Enable: %v", err)
+	}
+	if !a.Exists(modTarget) {
+		t.Fatalf("expected re-enabled file")
+	}
+}

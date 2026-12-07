@@ -72,10 +72,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# Copy to tauri
-Write-Host "Copying to tauri resources..."
+# Copy to Go embedded assets
+Write-Host "Copying to internal/assets/builtin-mods/..."
 $source = "build\Release\RockoonIO.bmodp"
-$destination = "..\src-tauri\resources\builtin-mods\"
+$destination = "..\internal\assets\builtin-mods\"
 
 # Create destination directory if it doesn't exist
 if (-not (Test-Path $destination)) {

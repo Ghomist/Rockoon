@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import { Languages, Loader2, LockOpen, Monitor } from "lucide-react";
 import backend from "@/backend";
 import { useT } from "@/i18n";

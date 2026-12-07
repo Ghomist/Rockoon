@@ -6,7 +6,7 @@ import {
   TooltipTrigger
 } from "@/components/ui/tooltip";
 import { ExternalLink, Import } from "lucide-react";
-import { open as openUrl } from "@tauri-apps/plugin-shell";
+import { open as openUrl } from "@/platform/shell";
 import { t } from "@/i18n";
 import { hubUrl } from "@/services/hub";
 import { cn } from "@/lib/utils";

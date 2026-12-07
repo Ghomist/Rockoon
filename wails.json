@@ -1,0 +1,22 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "rockoon",
+  "outputfilename": "rockoon",
+  "frontend:dir": ".",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm build:ui",
+  "frontend:dev:watcher": "pnpm dev",
+  "frontend:dev:serverUrl": "http://127.0.0.1:1420",
+  "wailsjsdir": "./src",
+  "version": "2",
+  "author": {
+    "name": "Ghomist"
+  },
+  "info": {
+    "companyName": "Ghomist",
+    "productName": "Rockoon",
+    "productVersion": "2.9.0",
+    "copyright": "Copyright (c) Ghomist",
+    "comments": "An all-in-one manager for Ballance"
+  }
+}

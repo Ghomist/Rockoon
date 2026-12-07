@@ -35,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n";
 import { getMenuItems, getExternalLinks, type MenuItem } from "@/routers/menu";
 import { useDownloadsStore } from "@/stores/downloads";
-import { usePrefStore } from "@/stores/pref";
 import { formatTime } from "@/utils/format";
 import { resolveIcon } from "@/utils/icon";
 import { useSessionSeconds } from "@/utils/session";
@@ -48,7 +47,7 @@ interface AppSidebarProps {
 type LeafItem = Extract<MenuItem, { route: string }>;
 
 const openExternal = (url: string) => {
-  import("@tauri-apps/plugin-shell").then(m => m.open(url));
+  import("@/platform/shell").then(m => m.open(url));
 };
 
 /** 收起时只剩图标，名字放进右侧的 tooltip */
@@ -164,9 +163,7 @@ export default function AppSidebar({
 }: AppSidebarProps) {
   const t = useT();
   const location = useLocation();
-  // 订阅开关：设置里一切换，入口立刻出现 / 消失
-  const tasEditor = usePrefStore(s => s.enableTasEditor);
-  const items = getMenuItems({ tasEditor });
+  const items = getMenuItems();
   const externals = getExternalLinks();
   const runningDownloads = useDownloadsStore(
     s => s.tasks.filter(x => x.status === "running").length
@@ -234,7 +231,7 @@ export default function AppSidebar({
       >
         <ActiveIndicator
           navRef={navRef}
-          deps={[location.pathname, collapsed, openGroups, tasEditor]}
+          deps={[location.pathname, collapsed, openGroups]}
         />
         {items.map((item, idx) => {
           if (item === "-") {

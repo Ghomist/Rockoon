@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = "Ghomist/Rockoon";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const TARGET = join(ROOT, "src-tauri/resources/builtin-mods/RockoonIO.bmodp");
+const TARGET = join(ROOT, "internal/assets/builtin-mods/RockoonIO.bmodp");
 /** 旧安装包里的位置（2.8.13 及以前把它当资源文件打包） */
 const ENTRY = "resources/builtin-mods/RockoonIO.bmodp";
 /** 最后一个把它打进安装包的版本 */
@@ -100,6 +100,6 @@ try {
   console.log(`[fetch-bmodp] 已写入 ${TARGET}`);
 } catch (e) {
   console.error(`[fetch-bmodp] 失败：${e.message}`);
-  console.error("[fetch-bmodp] 也可以把 Windows 构建出的 src-tauri/resources/builtin-mods/RockoonIO.bmodp 手动复制过来");
+  console.error("[fetch-bmodp] 也可以把 Windows 构建出的 internal/assets/builtin-mods/RockoonIO.bmodp 手动复制过来");
   process.exitCode = 1;
 }

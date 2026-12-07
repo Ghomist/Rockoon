@@ -44,3 +44,8 @@ src-bmodp/3rd-party/*
 
 # eslint 缓存
 .eslintcache
+
+# Wails build outputs
+build/bin/
+package.json.md5
+internal/assets/builtin-mods/*.bmodp

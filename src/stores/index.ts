@@ -1,10 +1,9 @@
 import backend from "@/backend";
 import { switchLanguage } from "@/i18n";
 import { withDebounce } from "@/utils/common";
-import storage from "@/utils/storage";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import { useAppStore } from "./app";
-import { PREF_STORE_KEY, usePrefStore } from "./pref";
+import { usePrefStore } from "./pref";
 import { useProfilesStore } from "./profiles";
 import { useCapabilitiesStore } from "./capabilities";
 import { initDownloadProxy } from "@/services/network";
@@ -106,25 +105,6 @@ export const initStores = async (): Promise<void> => {
     // 有实例时又会在加载完前先闪一下「选实例」的引导页。
     useAppStore.getState().markBooted();
   }
-};
-
-/**
- * TAS 窗口的初始化：只跟着主窗口的偏好走，自己**不写** pref、不写 Database.tdb。
- *
- * 两个 webview 共用 localStorage：如果 TAS 窗口也挂上 pref 持久化，它手里那份启动时的旧快照
- * 会在任意一次 setState 后整份写回，把主窗口期间改过的东西（游戏时长、实例、主题……）盖掉。
- */
-export const initTasWindowStores = (): void => {
-  syncLanguage();
-  window.addEventListener("storage", e => {
-    if (e.key !== PREF_STORE_KEY || !e.newValue) return;
-    try {
-      // 走 storage.get：它会把 ISO 字符串还原成 Date，和启动时读到的格式一致
-      usePrefStore.setState(storage.get<PreferenceStore>(PREF_STORE_KEY));
-    } catch {
-      // ignore: 半截写入 / 手改坏的 localStorage
-    }
-  });
 };
 
 function syncLanguage() {

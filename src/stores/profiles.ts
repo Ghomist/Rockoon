@@ -2,7 +2,7 @@ import { create } from "zustand";
 import backend from "@/backend";
 import { useAppStore } from "./app";
 import { usePrefStore } from "./pref";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 
 const PROFILE_DIR = ".rockoon";
 const PROFILE_FILE = "profiles.json";

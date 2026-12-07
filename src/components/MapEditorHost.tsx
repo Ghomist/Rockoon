@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Loader2, WifiOff } from "lucide-react";
-import { open as openUrl } from "@tauri-apps/plugin-shell";
+import { open as openUrl } from "@/platform/shell";
 import { useT } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

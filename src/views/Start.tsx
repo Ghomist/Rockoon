@@ -27,10 +27,9 @@ import { changeInstanceFolder, useVanillaInstall } from "@/services/game";
 import PatchOptionsDialog from "@/components/PatchOptionsDialog";
 import QuickSettings from "@/views/components/QuickSettings";
 import { useT } from "@/i18n";
-import { confirmTasAutoplayOff } from "@/services/tasGuard";
 import backend from "@/backend";
-import { join } from "@tauri-apps/api/path";
-import { open } from "@tauri-apps/plugin-shell";
+import { join } from "@/platform/path";
+import { open } from "@/platform/shell";
 import { getExternalLinks } from "@/routers/menu";
 import { message } from "@/utils/ui/feedback";
 import { resolveIcon } from "@/utils/icon";
@@ -126,8 +125,6 @@ export default function Start() {
         return;
       }
     }
-    // BallanceTAS 还开着「启动时自动播放」（TAS 编辑器留下的）就先问一句
-    if (!(await confirmTasAutoplayOff(instance.path))) return;
     setLaunching(true);
     try {
       const pid = await launchInstance();

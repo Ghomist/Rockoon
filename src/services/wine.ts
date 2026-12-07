@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "@/platform/events";
 
 import backend from "@/backend";
 import { t } from "@/i18n";

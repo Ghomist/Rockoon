@@ -6,7 +6,6 @@ import {
   killInstance,
   launchMap
 } from "@/services/launcher";
-import { confirmTasAutoplayOff } from "@/services/tasGuard";
 import { dialog, message } from "@/utils/ui/feedback";
 
 /**
@@ -86,7 +85,6 @@ export async function playMap(map: string): Promise<boolean> {
     // 杀进程失败会弹窗并保留运行状态：这时别再开第二个
     if (useAppStore.getState().runningInstancePid) return false;
   }
-  if (!(await confirmTasAutoplayOff(instance.path))) return false;
   await launchMap(abs);
   return true;
 }

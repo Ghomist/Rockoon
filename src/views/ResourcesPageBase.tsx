@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   Trash2
 } from "lucide-react";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import backend from "@/backend";
 import { useAppStore } from "@/stores/app";
 import { useT } from "@/i18n";

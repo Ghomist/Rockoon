@@ -1,8 +1,6 @@
 import { lazy, type ComponentType } from "react";
 import { t } from "@/i18n";
 import { hubUrl } from "@/services/hub";
-import { openTasEditorWindow } from "@/services/tasWindow";
-import { isMac } from "@/utils/platform";
 
 // ── 页面按需加载 ────────────────────────────────────────────
 // 每个页面单独成块，首屏只加载当前页；空闲时再把其它页面预取进来，切页时就不会等网络 / 磁盘。
@@ -95,9 +93,7 @@ export const getExternalLinks = (): ExternalLinkItem[] => [
   }
 ];
 
-export const getMenuItems = (
-  options: { tasEditor?: boolean } = {}
-): SidebarItem[] => [
+export const getMenuItems = (): SidebarItem[] => [
   { label: t("menu.game"), route: "/game", icon: "gamepad-2", view: Start },
   { section: t("menu.section.game") },
   {
@@ -158,19 +154,6 @@ export const getMenuItems = (
     icon: "pen-tool",
     view: Mapping
   },
-  // 实验功能：设置里打开才显示（默认关）。独立窗口：点一下开 TAS 编辑器，不切当前页面
-  // macOS 上没有：编辑器要把游戏窗口嵌进来、要读写游戏的共享内存，这两样都是 Win32 专属
-  ...(options.tasEditor && !isMac
-    ? ([
-        {
-          label: t("menu.tasEditor"),
-          icon: "film",
-          action: () => {
-            void openTasEditorWindow();
-          }
-        }
-      ] as const)
-    : []),
   { section: t("menu.section.app") },
   {
     label: t("menu.downloads"),

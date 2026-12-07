@@ -4,7 +4,7 @@ import { useAppStore } from "@/stores/app";
 import { useDownloadsStore } from "@/stores/downloads";
 import { dialog, message } from "@/utils/ui/feedback";
 import { t } from "@/i18n";
-import { listen } from "@tauri-apps/api/event";
+import { listen } from "@/platform/events";
 
 const CATEGORY_LABEL_KEY: Record<BrpManifest["category"], string> = {
   map: "brp.category.map",

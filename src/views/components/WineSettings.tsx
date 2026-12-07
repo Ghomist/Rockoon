@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { open as browse } from "@tauri-apps/plugin-dialog";
+import { open as browse } from "@/platform/dialog";
 import { CircleAlert, CircleCheck, Loader2 } from "lucide-react";
 
 import backend from "@/backend";

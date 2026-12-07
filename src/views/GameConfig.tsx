@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import { useNavigate } from "react-router-dom";
 import {
   Monitor,

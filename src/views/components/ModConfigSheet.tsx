@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import { Loader2, Save, TriangleAlert } from "lucide-react";
 
 import backend from "@/backend";

@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
-import { join } from "@tauri-apps/api/path";
+import { listen } from "@/platform/events";
+import { join } from "@/platform/path";
 
 import backend from "@/backend";
 import { hubFetch, hubUrl } from "@/services/hub";

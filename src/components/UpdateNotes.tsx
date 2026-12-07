@@ -29,7 +29,7 @@ function sectionTitle(raw: string): string {
 
 /** 外链走系统的默认浏览器（和侧边栏的社区链接同一套）。 */
 function openExternal(url: string) {
-  void import("@tauri-apps/plugin-shell").then(m => m.open(url));
+  void import("@/platform/shell").then(m => m.open(url));
 }
 
 function Inline({ nodes }: { nodes: NotesInline[] }) {

@@ -1,33 +1,35 @@
 # AGENTS.md
 
-High-signal notes for AI coding sessions in this repo. Rockoon is a Ballance game launcher: **React 18 + TypeScript** frontend, Tauri 2.0 (Rust) backend, and a C++ BMLPlus native module. Windows first, plus an experimental macOS port via Wine (see `CLAUDE.md` → macOS). Deeper architecture notes live in `CLAUDE.md`.
+High-signal notes for AI coding sessions in this repo. Rockoon is a Ballance game launcher: **React 18 + TypeScript** frontend, **Go + Wails v2** single-window backend (`main.go` + `internal/`), and a C++ BMLPlus native module (`src-bmodp/`). The TAS editor was extracted into a separate repository (`ballance-tas-editor`).
 
-> **Frontend is React, not Vue.** The codebase was migrated from Vue 3 to React; `src/` contains **no `.vue` files** and type-checking uses `tsc`, not `vue-tsc`. Any remaining mention of Vue / Pinia / Naive UI / shadcn-vue anywhere in this repo (including `.wolf/` logs) is stale — trust the code.
+> **Backend is Go + Wails v2, frontend is React.** Legacy Tauri/Rust code is archived on the `legacy/tauri` branch. Default trunk branch is `master`; releases are triggered by pushing git tags (`v*`).
 
 ## Commands
 
 ```bash
 pnpm install          # must be pnpm (not npm/yarn)
-pnpm tauri dev        # full dev: runs `pnpm dev` (vite :1420) + Rust backend. RUST_LOG=info preset.
+pnpm wails:dev        # full dev: runs `pnpm dev` (vite :1420) + Go Wails backend
 pnpm dev              # frontend-only (vite, no backend)
 pnpm build            # UI + C++ module (runs build:ui then build:bmodp)
 pnpm build:ui         # tsc --noEmit + vite build (type-check gates the build)
-pnpm build:bmodp      # C++ module via src-bmodp/build.ps1
-pnpm tauri build      # release bundle (nsis installer + updater artifacts)
+pnpm build:bmodp      # C++ module via src-bmodp/build.ps1 -> internal/assets/builtin-mods/
+pnpm wails:build      # release Windows single-file binary (build/bin/rockoon.exe)
+pnpm test:go          # Go backend unit tests (go test -v ./internal/...)
+pnpm version:sync     # sync wails.json version to package.json, windows manifest, app.go
+pnpm version:check    # CI version consistency check
 pnpm lint             # eslint + prettier + stylelint (all with --fix)
-pnpm icon             # regenerate app icons from public/logo.png
-pnpm update-all       # pnpm update + cargo update
+pnpm update-all       # pnpm update + go get -u ./... + go mod tidy
 ```
 
-No test suite exists. Do not invent test commands; verify changes by running the app or `pnpm build:ui` (type-check).
+Verify changes with `pnpm build:ui`, `pnpm test:go`, and `pnpm wails:build`.
 
 ## First-time setup gotchas
 
 - **Git submodule**: `src-bmodp/3rd-party/Virtools-SDK-2.1` is a submodule. Clone with `git submodule update --init --recursive` before any C++ build.
-- **不内置游戏文件**：启动器里没有 Player、nmo 或原版游戏包。装游戏从下载站下载，原版素材只内置 hash 清单（见下文「原版游戏安装」「原版素材校验」）。`cargo check` / `cargo test` 不需要先准备任何游戏文件。
+- **不内置游戏文件**：启动器里没有 Player、nmo 或原版游戏包。装游戏从下载站下载，原版素材只内置 hash 清单（`internal/assets/vanilla/manifest.json`）。`go test ./...` 不需要先准备任何游戏文件或 C++ 构建产物。
 - **BMLPlus SDK**: `build.ps1` auto-downloads it (version pinned in `src-bmodp/config.ps1`) into `src-bmodp/3rd-party/BMLPlus/` on first build. Set `BMLP_PROXY` in `config.ps1` if behind a proxy.
-- **C++ is 32-bit**: CMake invokes `-A Win32` because Ballance is a 32-bit game. The built `RockoonIO.bmodp` is copied to `src-tauri/resources/builtin-mods/` and embedded into the executable by `build.rs` (`src/common/assets.rs`); it is not shipped as a Tauri resource. Requires CMake 4.0+ and C++20.
-- `pnpm tauri build` triggers `pnpm build` via `beforeBuildCommand`, so the C++ module rebuilds automatically — but only if the submodule is present.
+- **C++ is 32-bit**: CMake invokes `-A Win32` because Ballance is a 32-bit game. The built `RockoonIO.bmodp` is copied to `internal/assets/builtin-mods/` and embedded via `//go:embed builtin-mods` (`internal/assets/assets.go`). Requires CMake 4.0+ and C++20.
+- **发版流程（基于 tag）**：修改 `wails.json` 的 `info.productVersion` → `pnpm version:sync` → 写 `release-notes/<版本>.md`（可选，缺省则由 GitHub 自动生成）→ 提交到 `master` → 打 tag `git tag v<版本> && git push origin v<版本>`，触发 `.github/workflows/release.yml`。
 
 ## Architecture
 

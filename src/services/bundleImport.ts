@@ -1,4 +1,4 @@
-import { basename, join } from "@tauri-apps/api/path";
+import { basename, join } from "@/platform/path";
 
 import backend from "@/backend";
 import { t } from "@/i18n";

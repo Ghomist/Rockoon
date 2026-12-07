@@ -11,7 +11,7 @@ import {
   SearchX,
   Trash2
 } from "lucide-react";
-import { join, sep } from "@tauri-apps/api/path";
+import { join, sep } from "@/platform/path";
 import backend from "@/backend";
 import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
@@ -19,7 +19,6 @@ import { useT } from "@/i18n";
 import { formatFileSize } from "@/utils/format";
 import { dialog, message } from "@/utils/ui/feedback";
 import { launchMap } from "@/services/launcher";
-import { confirmTasAutoplayOff } from "@/services/tasGuard";
 import { importResources } from "@/services/resourceImport";
 import { editMapInBlender } from "@/services/mapping";
 import { MAP_EDITOR_ROUTE, openInMapEditor } from "@/services/mapEditor";
@@ -205,10 +204,6 @@ export default function ResourcesMaps() {
   const confirmAndLaunch = (item: DirItem) => {
     const launch = () => {
       void (async () => {
-        // BallanceTAS 还开着「启动时自动播放」（TAS 编辑器留下的）就先问一句
-        const instancePath = usePrefStore.getState().instancePath;
-        if (instancePath && !(await confirmTasAutoplayOff(instancePath)))
-          return;
         await launchMap([currentPath, item.name].join("/"));
       })().catch(() => {
         message.error(t("resources.launch.error"));

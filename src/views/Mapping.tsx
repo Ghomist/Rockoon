@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { open as browse } from "@tauri-apps/plugin-dialog";
-import { open as openUrl } from "@tauri-apps/plugin-shell";
+import { open as browse } from "@/platform/dialog";
+import { open as openUrl } from "@/platform/shell";
 import {
   BookOpen,
   Download,

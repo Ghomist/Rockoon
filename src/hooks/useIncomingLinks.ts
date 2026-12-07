@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  getCurrent as getCurrentDeepLink,
+  getCurrentDeepLinks,
+  getCurrentWindow,
+  onFileDrop,
   onOpenUrl
-} from "@tauri-apps/plugin-deep-link";
+} from "@/platform/window";
 import backend from "@/backend";
 import { t } from "@/i18n";
 import { startBundleImport } from "@/services/bundleImport";
@@ -209,22 +209,20 @@ export function useIncomingLinks() {
     };
 
     (async () => {
-      unlistenDragDrop = await getCurrentWebview().onDragDropEvent(event => {
-        if (event.payload.type === "drop") {
-          const brpFiles = event.payload.paths.filter(
-            p =>
-              p.toLowerCase().endsWith(".brp") ||
-              p.toLowerCase().endsWith(".zip")
-          );
-          // 拖进来的东西一个都导不了时说一声，不然看起来像没反应
-          if (brpFiles.length === 0)
-            message.warning(t("brp.error.invalidFile"));
-          brpFiles.forEach(p => importFromFile(p));
-        }
+      unlistenDragDrop = onFileDrop(paths => {
+        const brpFiles = paths.filter(
+          p =>
+            p.toLowerCase().endsWith(".brp") ||
+            p.toLowerCase().endsWith(".zip")
+        );
+        // 拖进来的东西一个都导不了时说一声，不然看起来像没反应
+        if (brpFiles.length === 0)
+          message.warning(t("brp.error.invalidFile"));
+        brpFiles.forEach(p => importFromFile(p));
       });
 
-      unlistenDeepLink = await onOpenUrl(urls => urls.forEach(handleUrl));
-      const startup = await getCurrentDeepLink();
+      unlistenDeepLink = onOpenUrl(urls => urls.forEach(handleUrl));
+      const startup = await getCurrentDeepLinks();
       if (startup) startup.forEach(handleUrl);
     })();
 

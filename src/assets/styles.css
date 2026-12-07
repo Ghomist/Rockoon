@@ -382,3 +382,16 @@
     animation: none;
   }
 }
+
+/* Wails v2 frameless window drag regions */
+[data-tauri-drag-region] {
+  --wails-draggable: drag;
+}
+
+[data-tauri-drag-region] button,
+[data-tauri-drag-region] a,
+[data-tauri-drag-region] input,
+[data-tauri-drag-region] select,
+[data-tauri-drag-region] textarea {
+  --wails-draggable: no-drag;
+}

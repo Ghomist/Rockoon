@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow } from "@/platform/window";
 import { Minus, Square, X, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Bug,
-  FlaskConical,
   FolderCog,
   Gamepad2,
   GlassWater,
@@ -10,7 +9,7 @@ import {
   Wifi
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getVersion } from "@tauri-apps/api/app";
+import { getVersion } from "@/platform/app";
 import backend from "@/backend";
 import { usePrefStore } from "@/stores/pref";
 import { checkForUpdate } from "@/services/updater";
@@ -48,7 +47,6 @@ function usePrefFields() {
     levelSlot: usePrefStore(s => s.levelSlot),
     ingameMotd: usePrefStore(s => s.ingameMotd),
     ingameMotdContent: usePrefStore(s => s.ingameMotdContent),
-    enableTasEditor: usePrefStore(s => s.enableTasEditor),
     downloadProxyMode: usePrefStore(s => s.downloadProxyMode),
     downloadProxy: usePrefStore(s => s.downloadProxy),
     downloadOriginMode: usePrefStore(s => s.downloadOriginMode)
@@ -233,15 +231,6 @@ export default function Settings() {
     }
   ];
 
-  const labsSchema: (Schema & SchemaItem)[] = [
-    {
-      type: "switch",
-      label: t("settings.enableTasEditor"),
-      tip: t("settings.enableTasEditorTip"),
-      field: prefField(pref, "enableTasEditor")
-    }
-  ];
-
   const debugSchema: (Schema & SchemaItem)[] = [
     {
       type: "button",
@@ -339,13 +328,6 @@ export default function Settings() {
         <FormSection icon={Wifi} title={t("settings.network.title")}>
           <NFormWrapper schema={networkSchema} />
         </FormSection>
-        {/* 实验功能目前只有 TAS 编辑器，它依赖 Win32（窗口嵌入、共享内存），macOS 上不显示 */}
-        {!isMac && (
-          <FormSection icon={FlaskConical} title={t("settings.labs")}>
-            <NFormWrapper schema={labsSchema} />
-          </FormSection>
-        )}
-
         <FormSection icon={Bug} title={t("settings.debug")}>
           <NFormWrapper schema={debugSchema} />
         </FormSection>

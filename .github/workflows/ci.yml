@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: "pnpm"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+
+      - name: Cache BMLPlus SDK and bmodp build
+        uses: actions/cache@v4
+        with:
+          path: |
+            src-bmodp/3rd-party/BMLPlus
+            src-bmodp/build
+          key: bmodp-${{ runner.os }}-${{ hashFiles('src-bmodp/config.ps1', 'src-bmodp/CMakeLists.txt', 'src-bmodp/src/**') }}
+          restore-keys: |
+            bmodp-${{ runner.os }}-
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check version sync
+        run: pnpm version:check
+
+      - name: Build RockoonIO.bmodp
+        run: pnpm build:bmodp
+
+      - name: Build & type-check frontend
+        run: pnpm build:ui
+
+      - name: Run Go unit tests
+        run: go test -v ./internal/...
+
+      - name: Verify Wails production build
+        run: wails build -devtools -s -trimpath

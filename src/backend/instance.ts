@@ -1,5 +1,5 @@
 import backend from "@/backend";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 
 /** 认成 Ballance 游戏目录要有的文件 / 文件夹 */
 const GAME_FILES = [

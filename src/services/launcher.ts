@@ -16,7 +16,7 @@ import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
 import { dialog, message } from "@/utils/ui/feedback";
 import { isMac } from "@/utils/platform";
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 
 /**
  * 启动前校验 `3D Entities` 里的原版 nmo（关卡 / 机关 / 核心组件）：被换过 / 缺失就弹窗问用户。

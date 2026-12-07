@@ -1,0 +1,15 @@
+{
+  "fixed": {
+    "file_version": "2.9.0.0"
+  },
+  "info": {
+    "0000": {
+      "ProductVersion": "2.9.0",
+      "CompanyName": "Ghomist",
+      "FileDescription": "Rockoon - Ballance Manager",
+      "LegalCopyright": "Copyright (c) Ghomist",
+      "ProductName": "Rockoon",
+      "Comments": "An all-in-one manager for Ballance"
+    }
+  }
+}

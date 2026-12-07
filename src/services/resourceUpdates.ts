@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { basename, dirname, join } from "@tauri-apps/api/path";
+import { basename, dirname, join } from "@/platform/path";
 
 import backend, { type ResourceFile } from "@/backend";
 import { t } from "@/i18n";

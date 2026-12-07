@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { open as browseDir } from "@tauri-apps/plugin-dialog";
+import { listen } from "@/platform/events";
+import { open as browseDir } from "@/platform/dialog";
 
 import backend from "@/backend";
 import { t } from "@/i18n";

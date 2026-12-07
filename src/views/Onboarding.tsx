@@ -9,7 +9,7 @@ import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
 import { useProfilesStore } from "@/stores/profiles";
 import { message } from "@/utils/ui/feedback";
-import { open as browseDir } from "@tauri-apps/plugin-dialog";
+import { open as browseDir } from "@/platform/dialog";
 
 /** Initial instance picker shown when no Ballance install is configured. */
 export default function Onboarding() {

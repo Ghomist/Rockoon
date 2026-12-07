@@ -22,7 +22,7 @@ import { watchWindowActivity } from "@/utils/activity";
 import { cn } from "@/lib/utils";
 import { useAccent, useDarkMode } from "@/utils/theme";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getVersion } from "@tauri-apps/api/app";
+import { getVersion } from "@/platform/app";
 
 export default function App() {
   // pref.theme + 系统偏好 → <html> 上的 dark 类（切换时整页淡入淡出）

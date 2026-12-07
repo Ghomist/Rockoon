@@ -1,5 +1,5 @@
-import { join, sep } from "@tauri-apps/api/path";
-import { open as browseFile } from "@tauri-apps/plugin-dialog";
+import { join, sep } from "@/platform/path";
+import { open as browseFile } from "@/platform/dialog";
 import backend from "@/backend";
 import { importFromFile } from "@/services/brp";
 

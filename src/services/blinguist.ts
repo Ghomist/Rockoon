@@ -1,4 +1,4 @@
-import { join } from "@tauri-apps/api/path";
+import { join } from "@/platform/path";
 import backend from "@/backend";
 import { importFromUrl } from "@/services/brp";
 import { hubUrl } from "@/services/hub";
