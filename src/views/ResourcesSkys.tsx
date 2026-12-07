@@ -108,13 +108,13 @@ export default function ResourcesSkys() {
   const getImageUrl = (filename: string) => {
     if (!filename || !skysPath) return "";
     const fullPath = `${skysPath}/${filename}`;
-    return convertFileSrc(fullPath) + `?t=${refreshKey}`;
+    return convertFileSrc(fullPath, refreshKey);
   };
 
   const getThumbnailUrl = (level: SkyboxLevel) => {
     if (level.files.Down && skysPath) {
       const fullPath = `${skysPath}/${level.files.Down}`;
-      return convertFileSrc(fullPath) + `?t=${refreshKey}`;
+      return convertFileSrc(fullPath, refreshKey);
     }
     return "";
   };

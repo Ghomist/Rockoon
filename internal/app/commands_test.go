@@ -3,6 +3,8 @@ package app
 import (
 	"archive/zip"
 	"encoding/json"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -206,5 +208,29 @@ func TestToWindowsPath(t *testing.T) {
 	}
 	if got := ToWindowsPath(`C:\already\windows`); got != `C:\already\windows` {
 		t.Fatalf("ToWindowsPath(win) = %q", got)
+	}
+}
+
+func TestAssetHandlerServesBmpWithCacheBuster(t *testing.T) {
+	a := NewApp(nil)
+	dir := t.TempDir()
+	bmpPath := filepath.Join(dir, "TestTex.bmp")
+	if err := os.WriteFile(bmpPath, []byte("BMfakebmpdata"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	handler := a.AssetHandler()
+	for _, rawURL := range []string{
+		"/__local_file?path=" + url.QueryEscape(bmpPath) + "&t=12345",
+		"/__local_file?path=" + url.QueryEscape(bmpPath) + "?t=12345",
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", rawURL, nil)
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("GET %s -> status %d, want 200", rawURL, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != "image/bmp" {
+			t.Fatalf("GET %s -> Content-Type %q, want image/bmp", rawURL, ct)
+		}
 	}
 }

@@ -60,7 +60,7 @@ export default function ResourcesTextures() {
   const getAssetUrl = useCallback(
     (filename: string) =>
       texturesPath
-        ? `${convertFileSrc(`${texturesPath}/${filename}`)}?t=${refreshKey}`
+        ? convertFileSrc(`${texturesPath}/${filename}`, refreshKey)
         : "",
     [texturesPath, refreshKey]
   );

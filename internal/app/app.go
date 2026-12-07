@@ -110,6 +110,9 @@ func (a *App) AssetHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/__local_file" {
 			filePath := r.URL.Query().Get("path")
+			if idx := strings.IndexByte(filePath, '?'); idx != -1 {
+				filePath = filePath[:idx]
+			}
 			if filePath == "" {
 				http.Error(w, "missing path", http.StatusBadRequest)
 				return
@@ -119,6 +122,9 @@ func (a *App) AssetHandler() http.Handler {
 			if err != nil || info.IsDir() {
 				http.NotFound(w, r)
 				return
+			}
+			if strings.EqualFold(filepath.Ext(clean), ".bmp") {
+				w.Header().Set("Content-Type", "image/bmp")
 			}
 			http.ServeFile(w, r, clean)
 			return
