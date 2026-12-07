@@ -140,8 +140,26 @@ func TestZipExtractStripCancelAndZipSlip(t *testing.T) {
 }
 
 func TestHelpersAndFsOps(t *testing.T) {
-	if !isVersionNewer("2.10.0", "2.9.0") || isVersionNewer("2.9.0", "2.9.0") || isVersionNewer("2.9", "2.9.1") {
-		t.Fatalf("isVersionNewer failed")
+	// SemVer + prerelease comparisons
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"2.10.0", "2.9.0", true},
+		{"2.9.0", "2.9.0", false},
+		{"2.9", "2.9.1", false},
+		{"3.0.0-a1", "2.9.0", true},
+		{"3.0.0-a2", "3.0.0-a1", true},
+		{"3.0.0-a10", "3.0.0-a2", true},
+		{"3.0.0-a1", "3.0.0-a1", false},
+		{"3.0.0", "3.0.0-a1", true},
+		{"3.0.0-a1", "3.0.0", false},
+		{"3.0.0-beta.1", "3.0.0-a9", true},
+	}
+	for _, tc := range cases {
+		if got := isVersionNewer(tc.a, tc.b); got != tc.want {
+			t.Fatalf("isVersionNewer(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
 	}
 	if s, tot, ok := parseContentRange("bytes 500-999/1000"); !ok || s != 500 || tot != 1000 {
 		t.Fatalf("parseContentRange failed: %d %d %v", s, tot, ok)

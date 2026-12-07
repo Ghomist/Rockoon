@@ -156,6 +156,7 @@ export namespace app {
 	    version: string;
 	    notes: string;
 	    size: number;
+	    ready: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PortableUpdate(source);
@@ -166,6 +167,7 @@ export namespace app {
 	        this.version = source["version"];
 	        this.notes = source["notes"];
 	        this.size = source["size"];
+	        this.ready = source["ready"];
 	    }
 	}
 	export class ResourceFile {

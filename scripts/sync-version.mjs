@@ -28,7 +28,9 @@ if (!version) {
   process.exit(1);
 }
 
-const quadVersion = version.split(".").length === 3 ? `${version}.0` : version;
+const coreVersion = version.split("-")[0];
+const quadVersion =
+  coreVersion.split(".").length === 3 ? `${coreVersion}.0` : coreVersion;
 const problems = [];
 
 function syncFile(filePath, currentVal, expectedVal, applyPatch) {

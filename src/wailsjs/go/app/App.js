@@ -198,12 +198,16 @@ export function OpenWineConfig() {
   return window['go']['app']['App']['OpenWineConfig']();
 }
 
-export function PortableUpdateCheck() {
-  return window['go']['app']['App']['PortableUpdateCheck']();
+export function PortableUpdateCheck(arg1) {
+  return window['go']['app']['App']['PortableUpdateCheck'](arg1);
 }
 
-export function PortableUpdateInstall(arg1) {
-  return window['go']['app']['App']['PortableUpdateInstall'](arg1);
+export function PortableUpdateDownload(arg1, arg2) {
+  return window['go']['app']['App']['PortableUpdateDownload'](arg1, arg2);
+}
+
+export function PortableUpdateInstall(arg1, arg2) {
+  return window['go']['app']['App']['PortableUpdateInstall'](arg1, arg2);
 }
 
 export function PrepareWinePrefix() {

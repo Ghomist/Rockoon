@@ -54,6 +54,8 @@ export type PortableUpdate = {
   version: string;
   notes: string;
   size: number;
+  /** 新版 exe 是否已在后台预下载并校验完成（就绪时点击更新可秒速重启） */
+  ready?: boolean;
 };
 
 export type PortableUpdateProgress = {
@@ -94,10 +96,18 @@ const common = {
   appDir: () => WailsApp.AppDir(),
   displayResolutions: () => WailsApp.DisplayResolutions(),
   capabilities: () => WailsApp.Capabilities(),
-  portableUpdateCheck: () =>
-    WailsApp.PortableUpdateCheck() as Promise<PortableUpdate | null>,
-  portableUpdateInstall: (version: string) =>
-    WailsApp.PortableUpdateInstall(version) as Promise<undefined>
+  portableUpdateCheck: (hubOrigin: string) =>
+    WailsApp.PortableUpdateCheck(hubOrigin) as Promise<PortableUpdate | null>,
+  portableUpdateDownload: (version: string, hubOrigin: string) =>
+    WailsApp.PortableUpdateDownload(
+      version,
+      hubOrigin
+    ) as unknown as Promise<undefined>,
+  portableUpdateInstall: (version: string, hubOrigin: string) =>
+    WailsApp.PortableUpdateInstall(
+      version,
+      hubOrigin
+    ) as unknown as Promise<undefined>
 };
 
 const ballanceApi = {

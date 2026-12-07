@@ -136,14 +136,17 @@ func (a *App) isPortable() bool {
 	if err != nil {
 		return false
 	}
-	_, statErr := os.Stat(filepath.Join(filepath.Dir(exe), "uninstall.exe"))
-	return os.IsNotExist(statErr)
+	// Never overwrite wails dev temporary binary
+	if strings.HasSuffix(strings.ToLower(filepath.Base(exe)), "-dev.exe") {
+		return false
+	}
+	return true
 }
 
 func (a *App) Capabilities() Capabilities {
 	portable := a.isPortable()
 	return Capabilities{
-		SelfUpdate:     !portable,
+		SelfUpdate:     false,
 		PortableUpdate: portable,
 	}
 }

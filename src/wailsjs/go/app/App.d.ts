@@ -104,9 +104,11 @@ export function OpenPath(arg1:string):Promise<void>;
 
 export function OpenWineConfig():Promise<void>;
 
-export function PortableUpdateCheck():Promise<app.PortableUpdate>;
+export function PortableUpdateCheck(arg1:string):Promise<app.PortableUpdate>;
 
-export function PortableUpdateInstall(arg1:string):Promise<void>;
+export function PortableUpdateDownload(arg1:string,arg2:string):Promise<void>;
+
+export function PortableUpdateInstall(arg1:string,arg2:string):Promise<void>;
 
 export function PrepareWinePrefix():Promise<app.WineStatus>;
 

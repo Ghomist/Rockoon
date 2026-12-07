@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -15,6 +16,28 @@ import (
 
 //go:embed all:dist
 var distAssets embed.FS
+
+// resolveWebviewDataDir returns a fixed, exe-path-independent and exe-name-independent
+// WebView2 user data folder so moving or renaming the portable single-file executable
+// anywhere on the system always shares the exact same settings & localStorage.
+func resolveWebviewDataDir() string {
+	if override := os.Getenv("WEBVIEW2_USER_DATA_FOLDER"); override != "" {
+		_ = os.MkdirAll(override, 0o755)
+		return override
+	}
+	base := os.Getenv("LOCALAPPDATA")
+	if base == "" {
+		if cfgDir, err := os.UserConfigDir(); err == nil {
+			base = cfgDir
+		}
+	}
+	if base == "" {
+		return ""
+	}
+	dir := filepath.Join(base, "Rockoon", "WebView2")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
+}
 
 func main() {
 	a := app.NewApp(os.Args[1:])
@@ -50,6 +73,7 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 			DisableWindowIcon:    false,
+			WebviewUserDataPath:  resolveWebviewDataDir(),
 		},
 	})
 	if err != nil {

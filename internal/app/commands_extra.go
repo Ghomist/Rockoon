@@ -381,7 +381,10 @@ func (a *App) TestNetworkConfig(config netcfg.NetworkConfig, url string) netcfg.
 
 // ── Portable Self-Update ────────────────────────────────────
 
-const portableManifestURL = "https://github.com/Ghomist/Rockoon/releases/latest/download/portable.json"
+const (
+	portableGitHubStableURL = "https://github.com/Ghomist/Rockoon/releases/latest/download/portable.json"
+	portableGitHubAPIURL    = "https://api.github.com/repos/Ghomist/Rockoon/releases?per_page=10"
+)
 
 type portableManifest struct {
 	Version string `json:"version"`
@@ -395,6 +398,7 @@ type PortableUpdate struct {
 	Version string `json:"version"`
 	Notes   string `json:"notes"`
 	Size    uint64 `json:"size"`
+	Ready   bool   `json:"ready"`
 }
 
 type portableProgressPayload struct {
@@ -403,75 +407,267 @@ type portableProgressPayload struct {
 	Percent    uint64 `json:"percent"`
 }
 
-func fetchPortableManifest() (portableManifest, error) {
-	client := netcfg.ClientFor(netcfg.Current(), 15*time.Second, 15*time.Second)
-	client.Timeout = 15 * time.Second
-	resp, err := client.Get(portableManifestURL)
+func isPrereleaseVersion(v string) bool {
+	return strings.Contains(strings.TrimSpace(v), "-")
+}
+
+func fetchManifestFromURL(client *http.Client, url string) (portableManifest, int, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return portableManifest{}, fmt.Errorf("读取单文件版更新清单失败：%v", err)
+		return portableManifest{}, 0, err
+	}
+	req.Header.Set("User-Agent", "Rockoon/"+AppVersionString)
+	resp, err := client.Do(req)
+	if err != nil {
+		return portableManifest{}, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return portableManifest{}, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return portableManifest{}, resp.StatusCode, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	var m portableManifest
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
-		return portableManifest{}, fmt.Errorf("单文件版更新清单格式不对：%v", err)
+		return portableManifest{}, resp.StatusCode, fmt.Errorf("单文件版更新清单格式不对：%v", err)
 	}
-	return m, nil
+	if strings.TrimSpace(m.Version) == "" || strings.TrimSpace(m.URL) == "" {
+		return portableManifest{}, resp.StatusCode, fmt.Errorf("更新清单缺少 version 或 url")
+	}
+	return m, resp.StatusCode, nil
 }
 
-func isVersionNewer(a, b string) bool {
-	pa := strings.Split(strings.TrimPrefix(strings.TrimSpace(a), "v"), ".")
-	pb := strings.Split(strings.TrimPrefix(strings.TrimSpace(b), "v"), ".")
+func fetchGitHubPrereleaseManifest(client *http.Client) (portableManifest, int, error) {
+	req, err := http.NewRequest(http.MethodGet, portableGitHubAPIURL, nil)
+	if err != nil {
+		return portableManifest{}, 0, err
+	}
+	req.Header.Set("User-Agent", "Rockoon/"+AppVersionString)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return portableManifest{}, 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return portableManifest{}, resp.StatusCode, fmt.Errorf("GitHub API HTTP %d", resp.StatusCode)
+	}
+	var releases []struct {
+		Draft  bool `json:"draft"`
+		Assets []struct {
+			Name               string `json:"name"`
+			BrowserDownloadURL string `json:"browser_download_url"`
+		} `json:"assets"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
+		return portableManifest{}, resp.StatusCode, err
+	}
+	for _, rel := range releases {
+		if rel.Draft {
+			continue
+		}
+		for _, a := range rel.Assets {
+			if a.Name == "portable.json" && a.BrowserDownloadURL != "" {
+				return fetchManifestFromURL(client, a.BrowserDownloadURL)
+			}
+		}
+	}
+	return portableManifest{}, http.StatusNotFound, fmt.Errorf("未找到包含 portable.json 的预发布版本")
+}
+
+// fetchPortableManifest tries the user's preferred download hub mirror first,
+// then falls back to GitHub so domestic users get full speed while never losing reachability.
+func fetchPortableManifest(hubOrigin string) (portableManifest, bool, error) {
+	client := netcfg.ClientFor(netcfg.Current(), 10*time.Second, 12*time.Second)
+	client.Timeout = 15 * time.Second
+	prerelease := isPrereleaseVersion(AppVersionString)
+
+	var urls []string
+	origin := strings.TrimRight(strings.TrimSpace(hubOrigin), "/")
+	if origin != "" {
+		u := origin + "/rockoon/updater/portable.json"
+		if prerelease {
+			u += "?channel=prerelease"
+		}
+		urls = append(urls, u)
+	}
+
+	var lastErr error
+	allNotFound := true
+	for _, u := range urls {
+		m, status, err := fetchManifestFromURL(client, u)
+		if err == nil {
+			return m, false, nil
+		}
+		if status != http.StatusNotFound {
+			allNotFound = false
+		}
+		lastErr = err
+	}
+
+	// Fallback to GitHub
+	var (
+		m      portableManifest
+		status int
+		err    error
+	)
+	if prerelease {
+		m, status, err = fetchGitHubPrereleaseManifest(client)
+	} else {
+		m, status, err = fetchManifestFromURL(client, portableGitHubStableURL)
+	}
+	if err == nil {
+		return m, false, nil
+	}
+	if status != http.StatusNotFound {
+		allNotFound = false
+	}
+	lastErr = err
+	return portableManifest{}, allNotFound, fmt.Errorf("读取更新清单失败：%v", lastErr)
+}
+
+func splitPrerelease(v string) (core string, pre string) {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	if idx := strings.IndexByte(v, '-'); idx != -1 {
+		return v[:idx], v[idx+1:]
+	}
+	return v, ""
+}
+
+// compareIdentifiers compares two pre-release identifiers (e.g. "a2" vs "a10", "beta.1" vs "beta.2").
+func comparePrerelease(a, b string) int {
+	if a == b {
+		return 0
+	}
+	if a == "" {
+		return 1 // stable > prerelease
+	}
+	if b == "" {
+		return -1
+	}
+	pa := strings.Split(a, ".")
+	pb := strings.Split(b, ".")
 	maxLen := len(pa)
 	if len(pb) > maxLen {
 		maxLen = len(pb)
 	}
 	for i := 0; i < maxLen; i++ {
 		if i >= len(pa) {
-			return false
+			return -1
 		}
 		if i >= len(pb) {
-			n, _ := strconv.ParseUint(pa[i], 10, 64)
-			return n > 0
+			return 1
 		}
-		an, errA := strconv.ParseUint(pa[i], 10, 64)
-		bn, errB := strconv.ParseUint(pb[i], 10, 64)
-		if errA == nil && errB == nil {
-			if an != bn {
-				return an > bn
-			}
+		if pa[i] == pb[i] {
 			continue
 		}
-		if pa[i] != pb[i] {
-			return pa[i] > pb[i]
+		if c := compareAlphaNum(pa[i], pb[i]); c != 0 {
+			return c
 		}
 	}
-	return false
+	return 0
 }
 
-func (a *App) PortableUpdateCheck() *PortableUpdate {
-	m, err := fetchPortableManifest()
+func compareAlphaNum(a, b string) int {
+	splitAlphaNum := func(s string) (prefix string, num uint64, hasNum bool) {
+		i := 0
+		for i < len(s) && (s[i] < '0' || s[i] > '9') {
+			i++
+		}
+		if i < len(s) {
+			if n, err := strconv.ParseUint(s[i:], 10, 64); err == nil {
+				return s[:i], n, true
+			}
+		}
+		return s, 0, false
+	}
+	pa, na, ha := splitAlphaNum(a)
+	pb, nb, hb := splitAlphaNum(b)
+	if pa == pb && ha && hb {
+		if na < nb {
+			return -1
+		}
+		if na > nb {
+			return 1
+		}
+		return 0
+	}
+	if a < b {
+		return -1
+	}
+	return 1
+}
+
+// isVersionNewer returns true iff SemVer `a` is strictly newer than `b` (including pre-releases).
+func isVersionNewer(a, b string) bool {
+	coreA, preA := splitPrerelease(a)
+	coreB, preB := splitPrerelease(b)
+
+	pa := strings.Split(coreA, ".")
+	pb := strings.Split(coreB, ".")
+	maxLen := len(pa)
+	if len(pb) > maxLen {
+		maxLen = len(pb)
+	}
+	for i := 0; i < maxLen; i++ {
+		var an, bn uint64
+		if i < len(pa) {
+			an, _ = strconv.ParseUint(pa[i], 10, 64)
+		}
+		if i < len(pb) {
+			bn, _ = strconv.ParseUint(pb[i], 10, 64)
+		}
+		if an != bn {
+			return an > bn
+		}
+	}
+	return comparePrerelease(preA, preB) > 0
+}
+
+func isStagedUpdateValid(path string, expectedSize uint64, expectedSha256 string) bool {
+	st, err := os.Stat(path)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	if expectedSize != 0 && uint64(st.Size()) != expectedSize {
+		return false
+	}
+	got, err := sha256File(path)
 	if err != nil {
-		return nil
+		return false
+	}
+	return strings.EqualFold(got, strings.TrimSpace(expectedSha256))
+}
+
+func (a *App) PortableUpdateCheck(hubOrigin string) (*PortableUpdate, error) {
+	m, notFound, err := fetchPortableManifest(hubOrigin)
+	if err != nil {
+		if notFound {
+			return nil, nil
+		}
+		return nil, err
 	}
 	if !isVersionNewer(m.Version, AppVersionString) {
-		return nil
+		return nil, nil
+	}
+	ready := false
+	if exe, err := os.Executable(); err == nil {
+		ready = isStagedUpdateValid(exe+".new", m.Size, m.Sha256)
 	}
 	return &PortableUpdate{
 		Version: m.Version,
 		Notes:   m.Notes,
 		Size:    m.Size,
-	}
+		Ready:   ready,
+	}, nil
 }
 
-func (a *App) PortableUpdateInstall(version string) error {
+// PortableUpdateDownload downloads and verifies the new exe into `<exe>.new` without interrupting the running app.
+// If `<exe>.new` is already downloaded and matches size+sha256, it returns immediately.
+func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	m, err := fetchPortableManifest()
+	m, _, err := fetchPortableManifest(hubOrigin)
 	if err != nil {
 		return err
 	}
@@ -479,6 +675,19 @@ func (a *App) PortableUpdateInstall(version string) error {
 		return fmt.Errorf("更新清单已经变了（%s ≠ %s），请重新检查更新", m.Version, version)
 	}
 	newExe := exe + ".new"
+	if isStagedUpdateValid(newExe, m.Size, m.Sha256) {
+		if a.ctx != nil {
+			wailsRuntime.EventsEmit(a.ctx, "portable-update:progress", portableProgressPayload{
+				Downloaded: m.Size,
+				Total:      m.Size,
+				Percent:    100,
+			})
+		}
+		return nil
+	}
+
+	partExe := exe + ".new.part"
+	_ = os.Remove(partExe)
 	_ = os.Remove(newExe)
 
 	resp, err := netcfg.Client().Get(m.URL)
@@ -486,6 +695,9 @@ func (a *App) PortableUpdateInstall(version string) error {
 		return fmt.Errorf("下载新版本失败：%v", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("下载新版本失败：HTTP %d", resp.StatusCode)
+	}
 
 	total := m.Size
 	if cl := resp.Header.Get("Content-Length"); cl != "" {
@@ -493,7 +705,7 @@ func (a *App) PortableUpdateInstall(version string) error {
 			total = n
 		}
 	}
-	f, err := os.Create(newExe)
+	f, err := os.Create(partExe)
 	if err != nil {
 		return err
 	}
@@ -506,7 +718,7 @@ func (a *App) PortableUpdateInstall(version string) error {
 		if n > 0 {
 			if _, wErr := f.Write(buf[:n]); wErr != nil {
 				f.Close()
-				os.Remove(newExe)
+				os.Remove(partExe)
 				return wErr
 			}
 			h.Write(buf[:n])
@@ -525,36 +737,74 @@ func (a *App) PortableUpdateInstall(version string) error {
 		}
 		if rErr != nil {
 			f.Close()
-			os.Remove(newExe)
+			os.Remove(partExe)
 			return rErr
 		}
 	}
 	f.Close()
 
 	if m.Size != 0 && downloaded != m.Size {
-		os.Remove(newExe)
+		os.Remove(partExe)
 		return fmt.Errorf("下载的文件大小不对（%d ≠ %d 字节），已放弃升级", downloaded, m.Size)
 	}
 	gotHash := hex.EncodeToString(h.Sum(nil))
 	if !strings.EqualFold(gotHash, strings.TrimSpace(m.Sha256)) {
-		os.Remove(newExe)
+		os.Remove(partExe)
 		return fmt.Errorf("下载的文件校验失败（sha256 不一致），已放弃升级")
 	}
 
+	if err := os.Rename(partExe, newExe); err != nil {
+		os.Remove(partExe)
+		return err
+	}
+	if a.ctx != nil {
+		wailsRuntime.EventsEmit(a.ctx, "portable-update:progress", portableProgressPayload{
+			Downloaded: downloaded,
+			Total:      downloaded,
+			Percent:    100,
+		})
+	}
+	return nil
+}
+
+// PortableUpdateInstall ensures the target version is downloaded and verified, swaps the exe in place,
+// and relaunches immediately once the current process exits.
+func (a *App) PortableUpdateInstall(version, hubOrigin string) error {
+	if err := a.PortableUpdateDownload(version, hubOrigin); err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	newExe := exe + ".new"
 	oldExe := exe + ".old"
 	_ = os.Remove(oldExe)
 	if err := os.Rename(exe, oldExe); err != nil {
-		return fmt.Errorf("换不掉启动器：%v", err)
+		return fmt.Errorf("换不掉启动器（可能没有写权限）：%v", err)
 	}
 	if err := os.Rename(newExe, exe); err != nil {
 		_ = os.Rename(oldExe, exe)
 		return fmt.Errorf("升级失败，已回退到原来的启动器：%v", err)
 	}
 
-	cmd := exec.Command("cmd", "/c", fmt.Sprintf(`ping -n 4 127.0.0.1 >nul & start "" "%s"`, exe))
+	// Wait for the current PID to exit (releases Wails SingleInstanceLock immediately) then launch the new exe
+	pid := os.Getpid()
+	escapedExe := strings.ReplaceAll(exe, "'", "''")
+	psScript := fmt.Sprintf(
+		"Wait-Process -Id %d -Timeout 10 -ErrorAction SilentlyContinue; Start-Process -FilePath '%s'",
+		pid, escapedExe,
+	)
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", psScript)
 	cmd.Dir = filepath.Dir(exe)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	_ = cmd.Start()
+	if err := cmd.Start(); err != nil {
+		// Fallback to cmd ping delay if powershell is unavailable
+		fallback := exec.Command("cmd", "/c", fmt.Sprintf(`ping -n 2 127.0.0.1 >nul & start "" "%s"`, exe))
+		fallback.Dir = filepath.Dir(exe)
+		fallback.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
+		_ = fallback.Start()
+	}
 	os.Exit(0)
 	return nil
 }
@@ -562,6 +812,7 @@ func (a *App) PortableUpdateInstall(version string) error {
 func (a *App) CleanupOldExe() {
 	if exe, err := os.Executable(); err == nil {
 		_ = os.Remove(exe + ".old")
+		_ = os.Remove(exe + ".new.part")
 	}
 }
 

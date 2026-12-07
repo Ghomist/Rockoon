@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v3.0.0)"
+        description: "Release tag (e.g. v3.0.0-a1)"
         required: true
         type: string
 
@@ -32,9 +32,14 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           VERSION="${TAG#v}"
+          PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="true"
+          fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Release tag=${TAG}, version=${VERSION}"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Release tag=${TAG}, version=${VERSION}, prerelease=${PRERELEASE}"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -94,6 +99,7 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VERSION="${{ steps.meta.outputs.version }}"
+          PRERELEASE="${{ steps.meta.outputs.prerelease }}"
           mkdir -p dist-release
           ASSET="rockoon_${VERSION}_x64-portable.exe"
           cp build/bin/rockoon.exe "dist-release/${ASSET}"
@@ -102,7 +108,7 @@ jobs:
             const fs = require("fs");
             const path = require("path");
             const crypto = require("crypto");
-            const [repo, tag, version, file] = process.argv.slice(1);
+            const [repo, tag, version, prerelease, file] = process.argv.slice(1);
             const bytes = fs.readFileSync(file);
             const notesPath = path.join("release-notes", `${version}.md`);
             const notes = fs.existsSync(notesPath)
@@ -117,9 +123,12 @@ jobs:
             };
             const text = JSON.stringify(manifest, null, 2) + "\n";
             fs.writeFileSync("dist-release/portable.json", text);
-            fs.writeFileSync("dist-release/lite.json", text);
+            // 预发布版不上传 lite.json，也不进入 /releases/latest，避免旧 Tauri 2.x 用户检测到测试版
+            if (prerelease !== "true") {
+              fs.writeFileSync("dist-release/lite.json", text);
+            }
             console.log(manifest.url, manifest.size, manifest.sha256);
-          ' "${{ github.repository }}" "$TAG" "$VERSION" "dist-release/${ASSET}"
+          ' "${{ github.repository }}" "$TAG" "$VERSION" "$PRERELEASE" "dist-release/${ASSET}"
 
           ls -lh dist-release
 
@@ -141,20 +150,30 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VERSION="${{ steps.meta.outputs.version }}"
+          PRERELEASE="${{ steps.meta.outputs.prerelease }}"
           ASSET="dist-release/rockoon_${VERSION}_x64-portable.exe"
           NOTES_FILE="release-notes/${VERSION}.md"
 
+          EXTRA_FLAGS=()
+          if [ "$PRERELEASE" = "true" ]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             if [ -s "$NOTES_FILE" ]; then
-              gh release create "$TAG" --title "Rockoon v${VERSION}" --notes-file "$NOTES_FILE"
+              gh release create "$TAG" --title "Rockoon v${VERSION}" --notes-file "$NOTES_FILE" "${EXTRA_FLAGS[@]}"
             else
-              gh release create "$TAG" --title "Rockoon v${VERSION}" --generate-notes
+              gh release create "$TAG" --title "Rockoon v${VERSION}" --generate-notes "${EXTRA_FLAGS[@]}"
             fi
           fi
 
           # Upload exe first, then update manifests so clients never fetch a missing asset
           gh release upload "$TAG" "$ASSET" --clobber
-          gh release upload "$TAG" dist-release/portable.json dist-release/lite.json --clobber
+          if [ -f dist-release/lite.json ]; then
+            gh release upload "$TAG" dist-release/portable.json dist-release/lite.json --clobber
+          else
+            gh release upload "$TAG" dist-release/portable.json --clobber
+          fi
           gh release view "$TAG" --json assets --jq '.assets[].name'
 
       - name: Sync download site
@@ -162,16 +181,21 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
+          PRERELEASE="${{ steps.meta.outputs.prerelease }}"
+          CHANNEL="stable"
+          if [ "$PRERELEASE" = "true" ]; then
+            CHANNEL="prerelease"
+          fi
           for i in $(seq 1 10); do
-            BODY=$(curl -fsS -X POST "https://dl.ballance.top/rockoon/sync?force=true" \
+            BODY=$(curl -fsS -X POST "https://dl.ballance.top/rockoon/sync?force=true&channel=${CHANNEL}" \
               -H "User-Agent: rockoon-release-hook" \
               --retry 3 --retry-delay 10 --max-time 60 || echo "")
-            echo "Sync attempt $i: $BODY"
+            echo "Sync (${CHANNEL}) attempt $i: $BODY"
             if echo "$BODY" | grep -q "\"version\":\"$VERSION\""; then
-              echo "Download site synced to $VERSION"
+              echo "Download site (${CHANNEL}) synced to $VERSION"
               exit 0
             fi
             sleep 20
           done
-          echo "Download site did not reflect $VERSION within 10 attempts" >&2
+          echo "Download site (${CHANNEL}) did not reflect $VERSION within 10 attempts" >&2
           exit 1
