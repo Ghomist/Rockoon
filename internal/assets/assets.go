@@ -2,7 +2,7 @@ package assets
 
 import "embed"
 
-//go:embed builtin-mods
+//go:embed all:builtin-mods
 var builtinModFS embed.FS
 
 // BuiltinMod returns the embedded RockoonIO.bmodp bytes if it was built into

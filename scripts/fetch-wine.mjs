@@ -33,7 +33,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 const WINE_VERSION = "11.18";
-const WINE_URL = `https://github.com/Gcenx/macOS_Wine_builds/releases/download/${WINE_VERSION}/wine-devel-${WINE_VERSION}-osx64.tar.xz`;
+const WINE_URL = `https://github.com/Gcenx/macOS_Wine_builds/releases/download/${WINE_VERSION}/wine-devel-${WINE_VERSION}-macos-x64.tar.xz`;
 const WINE_SHA256 = "aa0ea4c82e636ae7bca2076387cb0a5affa26509ad13f119ecd0d62bd7ba6f82";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -110,7 +110,7 @@ function packTarXz(dir, name, out) {
 }
 
 mkdirSync(CACHE, { recursive: true });
-const original = join(CACHE, `wine-devel-${WINE_VERSION}-osx64.tar.xz`);
+const original = join(CACHE, `wine-devel-${WINE_VERSION}-macos-x64.tar.xz`);
 const work = mkdtempSync(join(tmpdir(), "rockoon-wine-"));
 try {
   if (!existsSync(original) || (await sha256(original)) !== WINE_SHA256) {
