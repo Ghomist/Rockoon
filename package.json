@@ -1,7 +1,7 @@
 {
   "name": "rockoon",
   "private": true,
-  "version": "3.0.0-a1",
+  "version": "3.0.0-a2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,8 @@
     "build:ui": "tsc --noEmit && vite build",
     "build:bmodp": "cd src-bmodp && powershell -ExecutionPolicy Bypass -File build.ps1 && cd ..",
     "fetch:bmodp": "node scripts/fetch-bmodp.mjs",
+    "fetch:wine": "node scripts/fetch-wine.mjs",
+    "build:launcher": "zig cc -target x86-windows-gnu -Os -s -Wl,--subsystem,windows -o build/darwin/wine/BallanceLauncher.exe src-launcher/launch.c",
     "version:sync": "node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check",
     "preview": "vite preview",

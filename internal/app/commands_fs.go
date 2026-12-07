@@ -12,7 +12,6 @@ import (
 	"image/png"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -39,19 +38,11 @@ type SkyboxAnalysisResult struct {
 }
 
 func (a *App) OpenInExplorer(path string) error {
-	st, err := os.Stat(path)
-	arg := "/select,"
-	if err == nil && st.IsDir() {
-		arg = "/e,"
-	}
-	return exec.Command("explorer.exe", arg, path).Start()
+	return platformOpenInExplorer(path)
 }
 
 func (a *App) OpenPath(path string) error {
-	if st, err := os.Stat(path); err == nil && st.IsDir() {
-		return a.OpenInExplorer(path)
-	}
-	return exec.Command("explorer.exe", path).Start()
+	return platformOpenPath(path)
 }
 
 func (a *App) Exists(path string) bool {
@@ -242,27 +233,7 @@ func (a *App) Unzip(zipPath, outputDir string) error {
 }
 
 func (a *App) GetCommonDirs() []string {
-	dirs := make([]string, 0)
-	if v := os.Getenv("LocalAppData"); v != "" {
-		dirs = append(dirs, filepath.Join(v, "Programs"))
-	}
-	if v := os.Getenv("ProgramFiles"); v != "" {
-		dirs = append(dirs, v)
-	}
-	if v := os.Getenv("ProgramFiles(x86)"); v != "" {
-		dirs = append(dirs, v)
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		dirs = append(dirs, filepath.Join(home, "Downloads"))
-		dirs = append(dirs, filepath.Join(home, "Desktop"))
-	}
-	for drive := 'A'; drive <= 'Z'; drive++ {
-		root := fmt.Sprintf(`%c:\`, drive)
-		if _, err := os.Stat(root); err == nil {
-			dirs = append(dirs, root)
-		}
-	}
-	return dirs
+	return platformCommonDirs()
 }
 
 func (a *App) GetTempDir() string {

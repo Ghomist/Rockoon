@@ -16,7 +16,7 @@ import (
 
 // AppVersionString can be overridden at build time via:
 // -ldflags "-X rockoon/internal/app.AppVersionString=..."
-var AppVersionString = "3.0.0-a1"
+var AppVersionString = "3.0.0-a2"
 
 type App struct {
 	ctx           context.Context
@@ -88,6 +88,21 @@ func (a *App) OnSecondInstanceLaunch(args []string) {
 	if len(urls) > 0 {
 		wailsRuntime.EventsEmit(a.ctx, "deep-link:open-url", urls)
 	}
+}
+
+// OnUrlOpen handles macOS URL scheme launches (rockoon://...).
+func (a *App) OnUrlOpen(rawURL string) {
+	if !strings.HasPrefix(strings.ToLower(rawURL), "rockoon://") {
+		return
+	}
+	if a.ctx == nil {
+		a.deepLinkMu.Lock()
+		a.startupDeepLinks = append(a.startupDeepLinks, rawURL)
+		a.deepLinkMu.Unlock()
+		return
+	}
+	a.raiseMainWindow()
+	wailsRuntime.EventsEmit(a.ctx, "deep-link:open-url", []string{rawURL})
 }
 
 // AssetHandler serves local files for convertFileSrc() at /__local_file?path=...

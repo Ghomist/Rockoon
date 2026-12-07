@@ -5,10 +5,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"rockoon/internal/app"
@@ -18,9 +20,12 @@ import (
 var distAssets embed.FS
 
 // resolveWebviewDataDir returns a fixed, exe-path-independent and exe-name-independent
-// WebView2 user data folder so moving or renaming the portable single-file executable
+// WebView2 user data folder on Windows so moving or renaming the portable single-file executable
 // anywhere on the system always shares the exact same settings & localStorage.
 func resolveWebviewDataDir() string {
+	if runtime.GOOS != "windows" {
+		return ""
+	}
 	if override := os.Getenv("WEBVIEW2_USER_DATA_FOLDER"); override != "" {
 		_ = os.MkdirAll(override, 0o755)
 		return override
@@ -48,7 +53,7 @@ func main() {
 		Height:           750,
 		MinWidth:         1000,
 		MinHeight:        600,
-		Frameless:        true,
+		Frameless:        runtime.GOOS == "windows",
 		WindowStartState: options.Normal,
 		BackgroundColour: &options.RGBA{R: 18, G: 18, B: 20, A: 255},
 		AssetServer: &assetserver.Options{
@@ -74,6 +79,17 @@ func main() {
 			WindowIsTranslucent:  false,
 			DisableWindowIcon:    false,
 			WebviewUserDataPath:  resolveWebviewDataDir(),
+		},
+		Mac: &mac.Options{
+			TitleBar:             mac.TitleBarHiddenInset(),
+			Appearance:           mac.DefaultAppearance,
+			WebviewIsTransparent: false,
+			WindowIsTranslucent:  false,
+			About: &mac.AboutInfo{
+				Title:   "Rockoon",
+				Message: "All-in-One Ballance Game Launcher",
+			},
+			OnUrlOpen: a.OnUrlOpen,
 		},
 	})
 	if err != nil {

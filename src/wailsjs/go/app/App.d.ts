@@ -94,6 +94,8 @@ export function Mkdir(arg1:string):Promise<void>;
 
 export function OnSecondInstanceLaunch(arg1:Array<string>):Promise<void>;
 
+export function OnUrlOpen(arg1:string):Promise<void>;
+
 export function OpenDevtools():Promise<void>;
 
 export function OpenExternal(arg1:string):Promise<void>;

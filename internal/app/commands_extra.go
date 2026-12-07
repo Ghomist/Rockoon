@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -213,6 +212,9 @@ type BbpRelease struct {
 }
 
 func resolveBlenderExe(p string) string {
+	if strings.EqualFold(filepath.Ext(p), ".app") {
+		return filepath.Join(p, "Contents", "MacOS", "Blender")
+	}
 	if strings.EqualFold(filepath.Base(p), "blender-launcher.exe") {
 		return filepath.Join(filepath.Dir(p), "blender.exe")
 	}
@@ -235,7 +237,7 @@ func runBlenderBackground(exe, name, body string, args ...string) (string, error
 	}
 	cmdArgs := append([]string{"-b", "--python", script, "--"}, args...)
 	cmd := exec.Command(resolveBlenderExe(exe), cmdArgs...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
+	win32.HideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	for _, line := range strings.Split(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n") {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "ROCKOON_"); ok {
@@ -249,26 +251,7 @@ func runBlenderBackground(exe, name, body string, args ...string) (string, error
 }
 
 func (a *App) BlenderFind() []string {
-	var candidates []string
-	for _, d := range win32.BlenderRegistryInstallDirs() {
-		candidates = append(candidates, filepath.Join(d, "blender.exe"))
-	}
-	for _, envVar := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
-		if pf := os.Getenv(envVar); pf != "" {
-			base := filepath.Join(pf, "Blender Foundation")
-			if entries, err := os.ReadDir(base); err == nil {
-				for _, e := range entries {
-					candidates = append(candidates, filepath.Join(base, e.Name(), "blender.exe"))
-				}
-			}
-			candidates = append(candidates, filepath.Join(pf, "Steam", "steamapps", "common", "Blender", "blender.exe"))
-		}
-	}
-	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
-		if d != "" {
-			candidates = append(candidates, filepath.Join(d, "blender.exe"))
-		}
-	}
+	candidates := platformBlenderCandidates()
 
 	out := make([]string, 0)
 	for _, c := range candidates {
@@ -328,7 +311,7 @@ func (a *App) BlenderOpenMap(exe, mapPath, textures string) error {
 	}
 	cmd := exec.Command(resolveBlenderExe(exe), "--python", script, "--", mapPath, textures)
 	cmd.Dir = filepath.Dir(mapPath)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
+	win32.HideWindow(cmd)
 	return cmd.Start()
 }
 
@@ -356,8 +339,9 @@ func (a *App) BbpLatestRelease() (BbpRelease, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return BbpRelease{}, fmt.Errorf("解析 GitHub 返回失败：%v", err)
 	}
+	kw := platformBbpKeyword()
 	for _, asset := range body.Assets {
-		if strings.Contains(asset.Name, "windows") && strings.HasSuffix(asset.Name, ".zip") {
+		if strings.Contains(asset.Name, kw) && strings.HasSuffix(asset.Name, ".zip") {
 			return BbpRelease{
 				Tag:       body.TagName,
 				AssetName: asset.Name,
@@ -366,7 +350,7 @@ func (a *App) BbpLatestRelease() (BbpRelease, error) {
 			}, nil
 		}
 	}
-	return BbpRelease{}, fmt.Errorf("BBP %s 没有 windows 版本的安装包", body.TagName)
+	return BbpRelease{}, fmt.Errorf("BBP %s 没有 %s 版本的安装包", body.TagName, kw)
 }
 
 // ── Network Proxy ───────────────────────────────────────────
@@ -382,8 +366,8 @@ func (a *App) TestNetworkConfig(config netcfg.NetworkConfig, url string) netcfg.
 // ── Portable Self-Update ────────────────────────────────────
 
 const (
-	portableGitHubStableURL = "https://github.com/Ghomist/Rockoon/releases/latest/download/portable.json"
-	portableGitHubAPIURL    = "https://api.github.com/repos/Ghomist/Rockoon/releases?per_page=10"
+	portableGitHubStableBase = "https://github.com/Ghomist/Rockoon/releases/latest/download/"
+	portableGitHubAPIURL     = "https://api.github.com/repos/Ghomist/Rockoon/releases?per_page=10"
 )
 
 type portableManifest struct {
@@ -435,7 +419,7 @@ func fetchManifestFromURL(client *http.Client, url string) (portableManifest, in
 	return m, resp.StatusCode, nil
 }
 
-func fetchGitHubPrereleaseManifest(client *http.Client) (portableManifest, int, error) {
+func fetchGitHubPrereleaseManifest(client *http.Client, manifestName string) (portableManifest, int, error) {
 	req, err := http.NewRequest(http.MethodGet, portableGitHubAPIURL, nil)
 	if err != nil {
 		return portableManifest{}, 0, err
@@ -465,12 +449,12 @@ func fetchGitHubPrereleaseManifest(client *http.Client) (portableManifest, int, 
 			continue
 		}
 		for _, a := range rel.Assets {
-			if a.Name == "portable.json" && a.BrowserDownloadURL != "" {
+			if a.Name == manifestName && a.BrowserDownloadURL != "" {
 				return fetchManifestFromURL(client, a.BrowserDownloadURL)
 			}
 		}
 	}
-	return portableManifest{}, http.StatusNotFound, fmt.Errorf("未找到包含 portable.json 的预发布版本")
+	return portableManifest{}, http.StatusNotFound, fmt.Errorf("未找到包含 %s 的预发布版本", manifestName)
 }
 
 // fetchPortableManifest tries the user's preferred download hub mirror first,
@@ -479,11 +463,12 @@ func fetchPortableManifest(hubOrigin string) (portableManifest, bool, error) {
 	client := netcfg.ClientFor(netcfg.Current(), 10*time.Second, 12*time.Second)
 	client.Timeout = 15 * time.Second
 	prerelease := isPrereleaseVersion(AppVersionString)
+	manifestName := portableManifestName()
 
 	var urls []string
 	origin := strings.TrimRight(strings.TrimSpace(hubOrigin), "/")
 	if origin != "" {
-		u := origin + "/rockoon/updater/portable.json"
+		u := origin + "/rockoon/updater/" + manifestName
 		if prerelease {
 			u += "?channel=prerelease"
 		}
@@ -510,9 +495,9 @@ func fetchPortableManifest(hubOrigin string) (portableManifest, bool, error) {
 		err    error
 	)
 	if prerelease {
-		m, status, err = fetchGitHubPrereleaseManifest(client)
+		m, status, err = fetchGitHubPrereleaseManifest(client, manifestName)
 	} else {
-		m, status, err = fetchManifestFromURL(client, portableGitHubStableURL)
+		m, status, err = fetchManifestFromURL(client, portableGitHubStableBase+manifestName)
 	}
 	if err == nil {
 		return m, false, nil
@@ -649,8 +634,8 @@ func (a *App) PortableUpdateCheck(hubOrigin string) (*PortableUpdate, error) {
 		return nil, nil
 	}
 	ready := false
-	if exe, err := os.Executable(); err == nil {
-		ready = isStagedUpdateValid(exe+".new", m.Size, m.Sha256)
+	if staged, err := stagedUpdatePath(m.Version); err == nil {
+		ready = isStagedUpdateValid(staged, m.Size, m.Sha256)
 	}
 	return &PortableUpdate{
 		Version: m.Version,
@@ -660,13 +645,9 @@ func (a *App) PortableUpdateCheck(hubOrigin string) (*PortableUpdate, error) {
 	}, nil
 }
 
-// PortableUpdateDownload downloads and verifies the new exe into `<exe>.new` without interrupting the running app.
-// If `<exe>.new` is already downloaded and matches size+sha256, it returns immediately.
+// PortableUpdateDownload downloads and verifies the update artifact without interrupting the running app.
+// If the staged file is already present and matches size+sha256, it returns immediately.
 func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	m, _, err := fetchPortableManifest(hubOrigin)
 	if err != nil {
 		return err
@@ -674,8 +655,11 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 	if m.Version != version {
 		return fmt.Errorf("更新清单已经变了（%s ≠ %s），请重新检查更新", m.Version, version)
 	}
-	newExe := exe + ".new"
-	if isStagedUpdateValid(newExe, m.Size, m.Sha256) {
+	stagedPath, err := stagedUpdatePath(m.Version)
+	if err != nil {
+		return err
+	}
+	if isStagedUpdateValid(stagedPath, m.Size, m.Sha256) {
 		if a.ctx != nil {
 			wailsRuntime.EventsEmit(a.ctx, "portable-update:progress", portableProgressPayload{
 				Downloaded: m.Size,
@@ -686,9 +670,9 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 		return nil
 	}
 
-	partExe := exe + ".new.part"
-	_ = os.Remove(partExe)
-	_ = os.Remove(newExe)
+	partPath := stagedPath + ".part"
+	_ = os.Remove(partPath)
+	_ = os.Remove(stagedPath)
 
 	resp, err := netcfg.Client().Get(m.URL)
 	if err != nil {
@@ -705,7 +689,7 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 			total = n
 		}
 	}
-	f, err := os.Create(partExe)
+	f, err := os.Create(partPath)
 	if err != nil {
 		return err
 	}
@@ -718,7 +702,7 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 		if n > 0 {
 			if _, wErr := f.Write(buf[:n]); wErr != nil {
 				f.Close()
-				os.Remove(partExe)
+				os.Remove(partPath)
 				return wErr
 			}
 			h.Write(buf[:n])
@@ -737,24 +721,24 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 		}
 		if rErr != nil {
 			f.Close()
-			os.Remove(partExe)
+			os.Remove(partPath)
 			return rErr
 		}
 	}
 	f.Close()
 
 	if m.Size != 0 && downloaded != m.Size {
-		os.Remove(partExe)
+		os.Remove(partPath)
 		return fmt.Errorf("下载的文件大小不对（%d ≠ %d 字节），已放弃升级", downloaded, m.Size)
 	}
 	gotHash := hex.EncodeToString(h.Sum(nil))
 	if !strings.EqualFold(gotHash, strings.TrimSpace(m.Sha256)) {
-		os.Remove(partExe)
+		os.Remove(partPath)
 		return fmt.Errorf("下载的文件校验失败（sha256 不一致），已放弃升级")
 	}
 
-	if err := os.Rename(partExe, newExe); err != nil {
-		os.Remove(partExe)
+	if err := os.Rename(partPath, stagedPath); err != nil {
+		os.Remove(partPath)
 		return err
 	}
 	if a.ctx != nil {
@@ -767,92 +751,19 @@ func (a *App) PortableUpdateDownload(version, hubOrigin string) error {
 	return nil
 }
 
-// PortableUpdateInstall ensures the target version is downloaded and verified, swaps the exe in place,
+// PortableUpdateInstall ensures the target version is downloaded and verified, swaps the app in place,
 // and relaunches immediately once the current process exits.
 func (a *App) PortableUpdateInstall(version, hubOrigin string) error {
 	if err := a.PortableUpdateDownload(version, hubOrigin); err != nil {
 		return err
 	}
-	exe, err := os.Executable()
+	stagedPath, err := stagedUpdatePath(version)
 	if err != nil {
 		return err
 	}
-	newExe := exe + ".new"
-	oldExe := exe + ".old"
-	_ = os.Remove(oldExe)
-	if err := os.Rename(exe, oldExe); err != nil {
-		return fmt.Errorf("换不掉启动器（可能没有写权限）：%v", err)
-	}
-	if err := os.Rename(newExe, exe); err != nil {
-		_ = os.Rename(oldExe, exe)
-		return fmt.Errorf("升级失败，已回退到原来的启动器：%v", err)
-	}
-
-	// Wait for the current PID to exit (releases Wails SingleInstanceLock immediately) then launch the new exe
-	pid := os.Getpid()
-	escapedExe := strings.ReplaceAll(exe, "'", "''")
-	psScript := fmt.Sprintf(
-		"Wait-Process -Id %d -Timeout 10 -ErrorAction SilentlyContinue; Start-Process -FilePath '%s'",
-		pid, escapedExe,
-	)
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", psScript)
-	cmd.Dir = filepath.Dir(exe)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	if err := cmd.Start(); err != nil {
-		// Fallback to cmd ping delay if powershell is unavailable
-		fallback := exec.Command("cmd", "/c", fmt.Sprintf(`ping -n 2 127.0.0.1 >nul & start "" "%s"`, exe))
-		fallback.Dir = filepath.Dir(exe)
-		fallback.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-		_ = fallback.Start()
-	}
-	os.Exit(0)
-	return nil
+	return applyStagedUpdate(stagedPath)
 }
 
 func (a *App) CleanupOldExe() {
-	if exe, err := os.Executable(); err == nil {
-		_ = os.Remove(exe + ".old")
-		_ = os.Remove(exe + ".new.part")
-	}
-}
-
-// ── Wine (Windows stub: required=false) ─────────────────────
-
-type WineStatus struct {
-	Required       bool    `json:"required"`
-	Installed      bool    `json:"installed"`
-	Source         *string `json:"source,omitempty"`
-	Path           *string `json:"path,omitempty"`
-	Version        *string `json:"version,omitempty"`
-	BundledVersion *string `json:"bundledVersion,omitempty"`
-	PrefixReady    bool    `json:"prefixReady"`
-	Prefix         *string `json:"prefix,omitempty"`
-	Rosetta        bool    `json:"rosetta"`
-	CustomPath     *string `json:"customPath,omitempty"`
-}
-
-func (a *App) WineStatus() WineStatus                  { return WineStatus{} }
-func (a *App) InstallWine(_ bool) (WineStatus, error)  { return WineStatus{}, fmt.Errorf("Windows 不需要 Wine") }
-func (a *App) InstallRosetta() error                   { return fmt.Errorf("Windows 不需要 Rosetta") }
-func (a *App) PrepareWinePrefix() WineStatus           { return WineStatus{} }
-func (a *App) ResetWinePrefix() WineStatus             { return WineStatus{} }
-func (a *App) SetCustomWine(_ *string) WineStatus      { return WineStatus{} }
-func (a *App) OpenWineConfig() error                   { return fmt.Errorf("Windows 不需要 Wine") }
-
-// ── Process ─────────────────────────────────────────────────
-
-func (a *App) Execute(cwd, bin string, env map[string]string, args []string, highPriority bool) (uint32, error) {
-	return win32.Execute(cwd, bin, env, args, highPriority)
-}
-
-func (a *App) Kill(pid uint32) error {
-	return win32.KillProcess(pid)
-}
-
-func (a *App) Check(pid uint32) bool {
-	return win32.IsAlivePlayer(pid)
-}
-
-func (a *App) FindProcesses(image string) []uint32 {
-	return win32.FindProcesses(image)
+	cleanupOldUpdateFiles()
 }

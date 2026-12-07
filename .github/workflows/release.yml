@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v3.0.0-a1)"
+        description: "Release tag (e.g. v3.0.0-a2)"
         required: true
         type: string
 
@@ -17,6 +17,10 @@ permissions:
 jobs:
   release-windows:
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -143,7 +147,7 @@ jobs:
           path: internal/assets/builtin-mods/RockoonIO.bmodp
           if-no-files-found: error
 
-      - name: Create GitHub Release and upload assets
+      - name: Create GitHub Release and upload Windows assets
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -176,7 +180,7 @@ jobs:
           fi
           gh release view "$TAG" --json assets --jq '.assets[].name'
 
-      - name: Sync download site
+      - name: Sync download site (Windows)
         continue-on-error: true
         shell: bash
         run: |
@@ -186,7 +190,7 @@ jobs:
           if [ "$PRERELEASE" = "true" ]; then
             CHANNEL="prerelease"
           fi
-          for i in $(seq 1 10); do
+          for i in $(seq 1 5); do
             BODY=$(curl -fsS -X POST "https://dl.ballance.top/rockoon/sync?force=true&channel=${CHANNEL}" \
               -H "User-Agent: rockoon-release-hook" \
               --retry 3 --retry-delay 10 --max-time 60 || echo "")
@@ -195,7 +199,167 @@ jobs:
               echo "Download site (${CHANNEL}) synced to $VERSION"
               exit 0
             fi
-            sleep 20
+            sleep 15
           done
-          echo "Download site (${CHANNEL}) did not reflect $VERSION within 10 attempts" >&2
+          echo "Download site (${CHANNEL}) did not reflect $VERSION within 5 attempts" >&2
+          exit 1
+
+  release-macos:
+    needs: release-windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: "pnpm"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+
+      - name: Download RockoonIO.bmodp from Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: rockoon-io
+          path: internal/assets/builtin-mods
+
+      - name: Cache Wine runtime archive
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules/.cache/rockoon-wine
+            build/darwin/wine/wine-runtime.tar.xz
+            build/darwin/wine/runtime.json
+          key: wine-macos-${{ hashFiles('scripts/fetch-wine.mjs') }}
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare bundled Wine runtime
+        run: |
+          command -v xz >/dev/null 2>&1 || brew install xz
+          pnpm fetch:wine
+
+      - name: Run Go tests (macOS)
+        run: go test -v ./internal/...
+
+      - name: Build Wails macOS universal app
+        run: |
+          VERSION="${{ needs.release-windows.outputs.version }}"
+          wails build -platform darwin/universal -devtools -trimpath -clean \
+            -ldflags "-X rockoon/internal/app.AppVersionString=${VERSION}"
+
+      - name: Bundle Wine into Rockoon.app and package DMG + updater archive
+        run: |
+          TAG="${{ needs.release-windows.outputs.tag }}"
+          VERSION="${{ needs.release-windows.outputs.version }}"
+
+          APP_SRC=$(find build/bin -maxdepth 1 -type d -iname 'rockoon.app' | head -n 1)
+          if [ -z "$APP_SRC" ]; then
+            echo "::error::Could not find built .app in build/bin"
+            ls -la build/bin
+            exit 1
+          fi
+
+          rm -rf dist-macos dist-dmg dist-release
+          mkdir -p dist-macos dist-dmg dist-release
+          cp -R "$APP_SRC" dist-macos/Rockoon.app
+
+          # Embed bundled Wine runtime + BallanceLauncher.exe into Contents/Resources/wine/
+          mkdir -p dist-macos/Rockoon.app/Contents/Resources/wine
+          cp build/darwin/wine/wine-runtime.tar.xz \
+             build/darwin/wine/runtime.json \
+             build/darwin/wine/BallanceLauncher.exe \
+             dist-macos/Rockoon.app/Contents/Resources/wine/
+
+          # Ad-hoc re-sign after adding Resources so macOS sees a coherent bundle signature
+          codesign --force --deep --sign - dist-macos/Rockoon.app
+
+          # 1. Self-update archive (.app.tar.gz)
+          TAR_ASSET="rockoon_${VERSION}_universal.app.tar.gz"
+          COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs --no-mac-metadata \
+            -C dist-macos -czf "dist-release/${TAR_ASSET}" Rockoon.app
+
+          # 2. Drag-to-install DMG
+          DMG_ASSET="rockoon_${VERSION}_universal.dmg"
+          cp -R dist-macos/Rockoon.app dist-dmg/Rockoon.app
+          ln -s /Applications dist-dmg/Applications
+          hdiutil create -volname "Rockoon" -srcfolder dist-dmg -ov -format UDZO "dist-release/${DMG_ASSET}"
+
+          # 3. macos.json manifest for seamless self-update
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const crypto = require("crypto");
+            const [repo, tag, version, file] = process.argv.slice(1);
+            const bytes = fs.readFileSync(file);
+            const notesPath = path.join("release-notes", `${version}.md`);
+            const notes = fs.existsSync(notesPath)
+              ? fs.readFileSync(notesPath, "utf8")
+              : `Rockoon ${tag}`;
+            const manifest = {
+              version,
+              url: `https://github.com/${repo}/releases/download/${tag}/${path.basename(file)}`,
+              sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+              size: bytes.length,
+              notes
+            };
+            fs.writeFileSync("dist-release/macos.json", JSON.stringify(manifest, null, 2) + "\n");
+            console.log(manifest.url, manifest.size, manifest.sha256);
+          ' "${{ github.repository }}" "$TAG" "$VERSION" "dist-release/${TAR_ASSET}"
+
+          ls -lh dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rockoon-macos
+          path: |
+            dist-release/*.dmg
+            dist-release/*.app.tar.gz
+
+      - name: Upload macOS assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ needs.release-windows.outputs.tag }}"
+          VERSION="${{ needs.release-windows.outputs.version }}"
+          # Upload binaries first, then macos.json manifest
+          gh release upload "$TAG" \
+            "dist-release/rockoon_${VERSION}_universal.dmg" \
+            "dist-release/rockoon_${VERSION}_universal.app.tar.gz" \
+            --clobber
+          gh release upload "$TAG" dist-release/macos.json --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name'
+
+      - name: Sync download site (macOS)
+        continue-on-error: true
+        run: |
+          VERSION="${{ needs.release-windows.outputs.version }}"
+          PRERELEASE="${{ needs.release-windows.outputs.prerelease }}"
+          CHANNEL="stable"
+          if [ "$PRERELEASE" = "true" ]; then
+            CHANNEL="prerelease"
+          fi
+          for i in $(seq 1 5); do
+            BODY=$(curl -fsS -X POST "https://dl.ballance.top/rockoon/sync?force=true&channel=${CHANNEL}" \
+              -H "User-Agent: rockoon-release-hook" \
+              --retry 3 --retry-delay 10 --max-time 60 || echo "")
+            echo "Sync (${CHANNEL}) attempt $i: $BODY"
+            if echo "$BODY" | grep -q "\"version\":\"$VERSION\""; then
+              echo "Download site (${CHANNEL}) synced with macOS assets for $VERSION"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Download site (${CHANNEL}) did not reflect $VERSION within 5 attempts" >&2
           exit 1

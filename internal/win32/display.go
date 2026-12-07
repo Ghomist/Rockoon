@@ -7,11 +7,6 @@ import (
 	"unsafe"
 )
 
-type Resolution struct {
-	Width  uint32 `json:"width"`
-	Height uint32 `json:"height"`
-}
-
 var procEnumDisplaySettingsW = user32.NewProc("EnumDisplaySettingsW")
 
 // devModeW matches Win32 DEVMODEW (220 bytes on Windows).

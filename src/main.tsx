@@ -9,7 +9,6 @@ import { useCapabilitiesStore } from "@/stores/capabilities";
 import { switchLanguage, useI18nStore } from "@/i18n";
 import { checkForUpdate } from "@/services/updater";
 import { registerLoggers } from "@/utils/logger";
-import { isMac } from "@/utils/platform";
 
 registerLoggers();
 
@@ -42,13 +41,11 @@ if (usePrefStore.getState().centerWindow) {
   centerWindow().catch(() => {});
 }
 
-if (!isMac) {
-  setTimeout(() => {
-    const { selfUpdate, portableUpdate } = useCapabilitiesStore.getState();
-    if (selfUpdate || portableUpdate) {
-      void checkForUpdate({ silent: true });
-    }
-  }, 3000);
-}
+setTimeout(() => {
+  const { selfUpdate, portableUpdate } = useCapabilitiesStore.getState();
+  if (selfUpdate || portableUpdate) {
+    void checkForUpdate({ silent: true });
+  }
+}, 3000);
 
 console.info("Rockoon UI initialized");

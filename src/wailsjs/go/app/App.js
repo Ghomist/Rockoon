@@ -178,6 +178,10 @@ export function OnSecondInstanceLaunch(arg1) {
   return window['go']['app']['App']['OnSecondInstanceLaunch'](arg1);
 }
 
+export function OnUrlOpen(arg1) {
+  return window['go']['app']['App']['OnUrlOpen'](arg1);
+}
+
 export function OpenDevtools() {
   return window['go']['app']['App']['OpenDevtools']();
 }

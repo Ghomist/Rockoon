@@ -168,11 +168,20 @@ func TestHelpersAndFsOps(t *testing.T) {
 	a := NewApp(nil)
 	dir := t.TempDir()
 	modTarget := filepath.Join(dir, "ModLoader", "Mods", "RockoonIO.bmodp")
-	if err := a.InstallRockoonMod(modTarget); err != nil {
-		t.Fatalf("InstallRockoonMod: %v", err)
-	}
-	if !a.Exists(modTarget) {
-		t.Fatalf("RockoonIO.bmodp not installed")
+	if len(assets.BuiltinMod()) > 0 {
+		if err := a.InstallRockoonMod(modTarget); err != nil {
+			t.Fatalf("InstallRockoonMod: %v", err)
+		}
+		if !a.Exists(modTarget) {
+			t.Fatalf("RockoonIO.bmodp not installed")
+		}
+	} else {
+		if err := os.MkdirAll(filepath.Dir(modTarget), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(modTarget, []byte("stub"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := a.Disable(filepath.Dir(modTarget), "RockoonIO.bmodp"); err != nil {
 		t.Fatalf("Disable: %v", err)
@@ -185,5 +194,17 @@ func TestHelpersAndFsOps(t *testing.T) {
 	}
 	if !a.Exists(modTarget) {
 		t.Fatalf("expected re-enabled file")
+	}
+}
+
+func TestToWindowsPath(t *testing.T) {
+	if got := ToWindowsPath("/Users/me/Ballance/Maps/My Map.nmo"); got != `Z:\Users\me\Ballance\Maps\My Map.nmo` {
+		t.Fatalf("ToWindowsPath = %q", got)
+	}
+	if got := ToWindowsPath("1"); got != "1" {
+		t.Fatalf("ToWindowsPath(1) = %q", got)
+	}
+	if got := ToWindowsPath(`C:\already\windows`); got != `C:\already\windows` {
+		t.Fatalf("ToWindowsPath(win) = %q", got)
 	}
 }

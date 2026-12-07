@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -105,18 +103,7 @@ func (a *App) OpenDevtools() {
 }
 
 func (a *App) RestartApp() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	cmd := exec.Command("cmd", "/c", fmt.Sprintf(`ping -n 3 127.0.0.1 >nul & start "" "%s"`, exe))
-	cmd.Dir = filepath.Dir(exe)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	os.Exit(0)
-	return nil
+	return platformRestartApp()
 }
 
 func (a *App) ReadClipboardMap(hash string) *string {
@@ -124,23 +111,11 @@ func (a *App) ReadClipboardMap(hash string) *string {
 }
 
 func (a *App) AppDir() (string, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(exe), nil
+	return platformAppDir()
 }
 
 func (a *App) isPortable() bool {
-	exe, err := os.Executable()
-	if err != nil {
-		return false
-	}
-	// Never overwrite wails dev temporary binary
-	if strings.HasSuffix(strings.ToLower(filepath.Base(exe)), "-dev.exe") {
-		return false
-	}
-	return true
+	return platformIsPortable()
 }
 
 func (a *App) Capabilities() Capabilities {
