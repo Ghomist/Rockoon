@@ -32,7 +32,7 @@ const LEVEL_LETTERS = [
   "J",
   "I"
 ] as const;
-const DIRECTIONS = ["Front", "Back", "Left", "Right", "Down"] as const;
+const DIRECTIONS = ["Front", "Back", "Left", "Right", "Down", "Up"] as const;
 type SkyDir = (typeof DIRECTIONS)[number];
 
 type SkyboxFiles = { [K in SkyDir]?: string };
@@ -185,9 +185,16 @@ export default function ResourcesSkys() {
                       />
                     )}
                   </div>
-                  <p className="px-3 py-2 text-sm font-medium">
-                    {t("skys.levelName", { level: level.level })}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
+                    <p className="text-sm font-medium">
+                      {t("skys.levelName", { level: level.level })}
+                    </p>
+                    {level.files.Up && (
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                        {t("skys.fullView")}
+                      </span>
+                    )}
+                  </div>
                 </button>
               );
             })}

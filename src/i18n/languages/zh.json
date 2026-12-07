@@ -678,6 +678,7 @@
     "statistics": "未找到天空盒 | 共 1 个天空盒 | 共 {cnt} 个天空盒",
     "empty": "未找到天空盒文件",
     "levelName": "第 {level} 关",
+    "fullView": "全方位",
     "previewTitle": "第 {level} 关天空盒预览",
     "dragToRotate": "拖拽旋转",
     "scrollToZoom": "滚轮缩放",

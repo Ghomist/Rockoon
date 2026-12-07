@@ -340,6 +340,47 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 		t.Fatalf("expected invalid sky letter error, got %v", err)
 	}
 
+	// 1b. 6-face Sky BRP (with optional Up) installs Up, and a subsequent 5-face install deletes it
+	skyFullZip := filepath.Join(dir, "sky-full.brp")
+	writeZipFiles(t, skyFullZip, map[string][]byte{
+		"manifest.json":            []byte(`{"manifest_version":1,"category":"sky","name":"full"}`),
+		"content/Sky_X_Back.bmp":   []byte("BM"),
+		"content/Sky_X_Down.bmp":   []byte("BM"),
+		"content/Sky_X_Front.bmp":  []byte("BM"),
+		"content/Sky_X_Left.bmp":   []byte("BM"),
+		"content/Sky_X_Right.bmp":  []byte("BM"),
+		"content/Sky_X_Up.bmp":     []byte("BM-UP"),
+	})
+	fullRes, err := InstallBrp(skyFullZip, inst, "l")
+	if err != nil {
+		t.Fatalf("InstallBrp 6-face sky: %v", err)
+	}
+	if len(fullRes.InstalledPaths) != 6 {
+		t.Fatalf("expected 6 files, got %d", len(fullRes.InstalledPaths))
+	}
+	upL := filepath.Join(inst, "Textures", "Sky", "Sky_L_Up.bmp")
+	if _, err := os.Stat(upL); err != nil {
+		t.Fatalf("expected Sky_L_Up.bmp: %v", err)
+	}
+	// Also install 6-face to another slot A to verify slot isolation when clearing L
+	if _, err := InstallBrp(skyFullZip, inst, "a"); err != nil {
+		t.Fatalf("InstallBrp 6-face sky slot A: %v", err)
+	}
+	upA := filepath.Join(inst, "Textures", "Sky", "Sky_A_Up.bmp")
+	if _, err := os.Stat(upA); err != nil {
+		t.Fatalf("expected Sky_A_Up.bmp: %v", err)
+	}
+	// Now install the 5-face skybox onto slot L -> Sky_L_Up.bmp must be deleted, Sky_A_Up.bmp preserved
+	if _, err := InstallBrp(skyZip, inst, "l"); err != nil {
+		t.Fatalf("InstallBrp 5-face sky over 6-face: %v", err)
+	}
+	if _, err := os.Stat(upL); !os.IsNotExist(err) {
+		t.Fatalf("expected Sky_L_Up.bmp to be removed after 5-face install, stat err=%v", err)
+	}
+	if _, err := os.Stat(upA); err != nil {
+		t.Fatalf("expected Sky_A_Up.bmp to remain intact: %v", err)
+	}
+
 	// 2. Mod BRP loader selection & mismatch
 	modZip := filepath.Join(dir, "mod.brp")
 	writeZipFiles(t, modZip, map[string][]byte{

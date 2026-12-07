@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n";
 
-type SkyboxDirection = "Front" | "Back" | "Left" | "Right" | "Down";
+type SkyboxDirection = "Front" | "Back" | "Left" | "Right" | "Down" | "Up";
 
 export interface SkyboxLevel {
   level: number;
@@ -38,6 +38,8 @@ function faceTransform(direction: SkyboxDirection): string {
       return `translateX(${half}px) rotateY(-90deg)`;
     case "Down":
       return `translateY(${half}px) rotateX(90deg)`;
+    case "Up":
+      return `translateY(-${half}px) rotateX(-90deg)`;
   }
 }
 
@@ -110,7 +112,8 @@ export default function SkyboxPreview({
     "Back",
     "Left",
     "Right",
-    "Down"
+    "Down",
+    "Up"
   ];
 
   return (

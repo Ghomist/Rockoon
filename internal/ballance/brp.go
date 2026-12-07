@@ -13,6 +13,7 @@ import (
 )
 
 var skyDirections = []string{"Back", "Down", "Front", "Left", "Right"}
+var skyOptionalDirections = []string{"Up"}
 var skyLetters = []string{"X", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"}
 var supportedCategories = []string{"map", "mod", "bmod", "bmodp", "sound", "sky", "texture", "x-patch"}
 
@@ -304,12 +305,13 @@ func validateSky(contentFiles []string) error {
 			return fmt.Errorf("V14: sky 文件必须是 .bmp：%s", f)
 		}
 		stem := f[:len(f)-4]
-		suffix, ok := strings.CutPrefix(stem, "Sky_X_")
-		if !ok {
-			return fmt.Errorf("V14: sky 文件名必须形如 Sky_X_{方向}.bmp（X 为占位符，安装时替换成目标关卡字母）：%s", f)
+		parts := strings.Split(stem, "_")
+		if len(parts) != 3 || parts[0] != "Sky" || !slices.Contains(skyLetters, strings.ToUpper(parts[1])) {
+			return fmt.Errorf("V14: sky 文件名必须形如 Sky_X_{方向}.bmp（X 为占位符或 A–M 关卡字母）：%s", f)
 		}
-		if !slices.Contains(skyDirections, suffix) {
-			return fmt.Errorf("V14: sky 方向必须是 %v 之一，实际：%s", skyDirections, suffix)
+		suffix := parts[2]
+		if !slices.Contains(skyDirections, suffix) && !slices.Contains(skyOptionalDirections, suffix) {
+			return fmt.Errorf("V14: sky 方向必须是 %v（可选 %v）之一，实际：%s", skyDirections, skyOptionalDirections, suffix)
 		}
 		present[suffix] = struct{}{}
 	}
@@ -391,6 +393,8 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 
 	cleanTarget := filepath.Clean(targetDir)
 	installed := make([]string, 0)
+	installedSkySlots := make(map[string]struct{})
+	installedSkyUpSlots := make(map[string]struct{})
 	for _, entry := range zr.File {
 		if strings.HasSuffix(entry.Name, "/") {
 			continue
@@ -406,6 +410,16 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 		}
 		if effectiveSkyLetter != "" && strings.HasPrefix(rel, "Sky_X_") {
 			rel = "Sky_" + effectiveSkyLetter + "_" + rel[len("Sky_X_"):]
+		}
+		if info.Manifest.Category == "sky" && strings.HasSuffix(strings.ToLower(rel), ".bmp") {
+			parts := strings.Split(rel[:len(rel)-4], "_")
+			if len(parts) == 3 {
+				slot := strings.ToUpper(parts[1])
+				installedSkySlots[slot] = struct{}{}
+				if strings.EqualFold(parts[2], "Up") {
+					installedSkyUpSlots[slot] = struct{}{}
+				}
+			}
 		}
 		dest := filepath.Clean(filepath.Join(cleanTarget, filepath.FromSlash(rel)))
 		if !strings.HasPrefix(strings.ToLower(dest), strings.ToLower(cleanTarget)+string(os.PathSeparator)) &&
@@ -434,6 +448,16 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 			return BrpInstallResult{}, closeErr
 		}
 		installed = append(installed, dest)
+	}
+
+	// Installing a 5-face skybox (without Up) clears any pre-existing Up texture
+	// for the same slot so an earlier 6-face skybox's ceiling doesn't linger.
+	if info.Manifest.Category == "sky" {
+		for slot := range installedSkySlots {
+			if _, hasUp := installedSkyUpSlots[slot]; !hasUp {
+				removeSkyFace(cleanTarget, slot, "Up")
+			}
+		}
 	}
 
 	return BrpInstallResult{
@@ -545,4 +569,20 @@ func listVanillaFilenames(dir string) map[string]struct{} {
 		}
 	}
 	return out
+}
+
+func removeSkyFace(dir, slot, face string) {
+	target := "Sky_" + slot + "_" + face + ".bmp"
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.EqualFold(entry.Name(), target) {
+			_ = os.Remove(filepath.Join(dir, entry.Name()))
+		}
+	}
 }

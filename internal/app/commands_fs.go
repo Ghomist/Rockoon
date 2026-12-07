@@ -294,6 +294,7 @@ var skyboxPatterns = []struct {
 	{"Left", regexp.MustCompile(`(?i).*Left.*\.bmp$`)},
 	{"Right", regexp.MustCompile(`(?i).*Right.*\.bmp$`)},
 	{"Down", regexp.MustCompile(`(?i).*Down.*\.bmp$`)},
+	{"Up", regexp.MustCompile(`(?i)(?:^|[^a-z])Up(?:[^a-z].*)?\.bmp$`)},
 }
 
 func (a *App) AnalyzeSkyboxFiles(dirPath string) (SkyboxAnalysisResult, error) {
