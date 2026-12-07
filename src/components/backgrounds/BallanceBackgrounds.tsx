@@ -6,18 +6,31 @@ import { cn } from "@/lib/utils";
  * 透明度压得很低，只当氛围，不抢内容。动画都很慢，且尊重「减少动态效果」。
  */
 
-/** 天空：几团很淡的主色光晕缓慢漂移（关卡里的天空盒） */
+/** 天空：几团很淡的主色光晕缓慢漂移（关卡里的天空盒）
+ * 用纯 radial-gradient 代替超大半径 filter: blur(120px)，视觉一致且无滚动/动画卡顿。 */
 export function AuroraBackground() {
   return (
-    <div className="absolute inset-0 overflow-hidden">
-      <div className="bg-drift-a absolute -top-[30%] -left-[15%] size-[70vmax] rounded-full bg-primary opacity-[0.13] blur-[120px] dark:opacity-[0.15]" />
+    <div className="pointer-events-none absolute inset-0 overflow-hidden contain-strict">
       <div
-        className="bg-drift-b absolute -right-[20%] -bottom-[35%] size-[65vmax] rounded-full opacity-[0.11] blur-[130px] dark:opacity-[0.12]"
-        style={{ background: "oklch(from var(--primary) l c calc(h + 55))" }}
+        className="bg-drift-a absolute -top-[30%] -left-[15%] size-[78vmax] rounded-full opacity-[0.14] will-change-transform dark:opacity-[0.16]"
+        style={{
+          background:
+            "radial-gradient(circle, var(--primary) 0%, transparent 68%)"
+        }}
       />
       <div
-        className="bg-drift-c absolute top-[30%] left-[40%] size-[35vmax] rounded-full opacity-[0.08] blur-[100px] dark:opacity-[0.09]"
-        style={{ background: "oklch(from var(--primary) l c calc(h - 40))" }}
+        className="bg-drift-b absolute -right-[20%] -bottom-[35%] size-[72vmax] rounded-full opacity-[0.12] will-change-transform dark:opacity-[0.13]"
+        style={{
+          background:
+            "radial-gradient(circle, oklch(from var(--primary) l c calc(h + 55)) 0%, transparent 68%)"
+        }}
+      />
+      <div
+        className="bg-drift-c absolute top-[28%] left-[38%] size-[42vmax] rounded-full opacity-[0.09] will-change-transform dark:opacity-[0.10]"
+        style={{
+          background:
+            "radial-gradient(circle, oklch(from var(--primary) l c calc(h - 40)) 0%, transparent 68%)"
+        }}
       />
     </div>
   );

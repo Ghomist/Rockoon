@@ -170,7 +170,7 @@ export default function ResourcesSkys() {
                 <button
                   key={level.level}
                   type="button"
-                  className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => {
                     setSelectedLevel(level);
                     setShowPreview(true);

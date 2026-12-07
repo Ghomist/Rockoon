@@ -74,45 +74,31 @@ export default function ResolutionSelect({
     return shown.map(r => ({ ...r, current: false }));
   }, [modes, unlockWidescreen, unlockHighResolution, hasValue, value]);
 
-  const hint = [
-    !unlockWidescreen && t("gameConfig.graphics.resolution.onlyClassic"),
-    !unlockHighResolution && t("gameConfig.graphics.resolution.onlyLow")
-  ].filter(Boolean);
-
   return (
-    <div className="flex flex-col gap-1.5">
-      <Select
-        value={hasValue ? resolutionKey(value) : undefined}
-        onValueChange={key => {
-          const picked = options.find(r => resolutionKey(r) === key);
-          if (picked) onChange({ width: picked.width, height: picked.height });
-        }}
-      >
-        <SelectTrigger className="w-full md:w-[240px]">
-          <SelectValue placeholder={t("gameConfig.graphics.resolution.pick")} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(r => (
-            <SelectItem key={resolutionKey(r)} value={resolutionKey(r)}>
-              <span className="tabular-nums">
-                {r.width} × {r.height}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {aspectLabel(r)}
-                {r.current &&
-                  ` · ${t("gameConfig.graphics.resolution.current")}`}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {hint.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t("gameConfig.graphics.resolution.hint", {
-            limits: hint.join(t("gameConfig.graphics.resolution.separator"))
-          })}
-        </p>
-      )}
-    </div>
+    <Select
+      value={hasValue ? resolutionKey(value) : undefined}
+      onValueChange={key => {
+        const picked = options.find(r => resolutionKey(r) === key);
+        if (picked) onChange({ width: picked.width, height: picked.height });
+      }}
+    >
+      <SelectTrigger className="w-full md:w-[240px]">
+        <SelectValue placeholder={t("gameConfig.graphics.resolution.pick")} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(r => (
+          <SelectItem key={resolutionKey(r)} value={resolutionKey(r)}>
+            <span className="tabular-nums">
+              {r.width} × {r.height}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {aspectLabel(r)}
+              {r.current &&
+                ` · ${t("gameConfig.graphics.resolution.current")}`}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

@@ -242,7 +242,7 @@ export default function Start() {
                 key="launch"
                 size="lg"
                 disabled={launching}
-                className="h-12 animate-in rounded-xl px-8 text-base shadow-lg shadow-primary/25 duration-300 fade-in-0 zoom-in-95 hover:-translate-y-px hover:shadow-xl hover:shadow-primary/30"
+                className="h-12 animate-in rounded-xl px-8 text-base shadow-lg shadow-primary/25 duration-300 fade-in-0 zoom-in-95 hover:shadow-xl hover:shadow-primary/30"
                 onClick={onLaunchGame}
               >
                 {launching ? (
@@ -346,7 +346,7 @@ export default function Start() {
                 key={link.route}
                 type="button"
                 onClick={() => navigate(link.route)}
-                className="group flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/35 hover:bg-card/95 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                   <Icon className="size-5" />
@@ -428,7 +428,7 @@ function Stat({
       className={cn(
         "flex flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs",
         onClick &&
-          "cursor-pointer transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          "cursor-pointer transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/35 hover:bg-card/95 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       )}
     >
       <span className="flex items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5">

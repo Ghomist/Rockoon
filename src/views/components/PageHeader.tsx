@@ -20,7 +20,7 @@ export default function PageHeader({
   return (
     <header
       className={cn(
-        "flex shrink-0 items-center gap-3 border-b bg-background/85 px-5 py-3 backdrop-blur-sm",
+        "flex shrink-0 items-center gap-3 border-b bg-background/95 px-5 py-3",
         className
       )}
     >

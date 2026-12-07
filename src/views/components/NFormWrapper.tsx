@@ -172,9 +172,7 @@ export default function NFormWrapper({ schema }: NFormWrapperProps) {
   }, []);
 
   return (
-    <div ref={containerRef} className="h-full">
-      <div className="h-full overflow-auto">
-        <div className="flex flex-col">
+    <div ref={containerRef} className="flex flex-col">
           {schema.map((x, i) => (
             <div
               key={i}
@@ -359,10 +357,8 @@ export default function NFormWrapper({ schema }: NFormWrapperProps) {
                   </div>
                 )}
               </div>
-            </div>
-          ))}
         </div>
-      </div>
+      ))}
     </div>
   );
 }

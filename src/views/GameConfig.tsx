@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { join } from "@/platform/path";
 import { useNavigate } from "react-router-dom";
 import {
@@ -61,6 +61,41 @@ const INI_ONLY_SECTIONS = [
   "startup"
 ];
 
+/** 独立维护滚动高亮状态，避免滚动切分区时触发整个 GameConfig 及 8 组表单卡片重渲染 */
+function GameConfigNav({
+  scrollRoot,
+  items,
+  onSelect
+}: {
+  scrollRoot: RefObject<HTMLDivElement | null>;
+  items: (NavItem & { id: string })[];
+  onSelect: (id: string) => void;
+}) {
+  const [activeId, setActiveId] = useState(items[0]?.id ?? "display");
+
+  useEffect(() => {
+    const root = scrollRoot.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      entries => {
+        const visible = entries
+          .filter(e => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) {
+          setActiveId(
+            (visible[0].target as HTMLElement).id.replace("section-", "")
+          );
+        }
+      },
+      { root, rootMargin: "-10% 0px -80% 0px", threshold: 0 }
+    );
+    root.querySelectorAll("[data-section]").forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [scrollRoot, items.length]);
+
+  return <SettingsNav items={items} activeId={activeId} onSelect={onSelect} />;
+}
+
 export default function GameConfig() {
   const t = useT();
   const navigate = useNavigate();
@@ -85,29 +120,8 @@ export default function GameConfig() {
     setLaunchConfig(await backend.readLaunchConfig(path));
   });
 
-  // --- Scroll-spy ---
+  // --- Scroll container ref (scroll-spy state lives inside GameConfigNav) ---
   const scrollRoot = useRef<HTMLDivElement>(null);
-  const [activeId, setActiveId] = useState("display");
-
-  useEffect(() => {
-    if (!launchConfig || !scrollRoot.current) return;
-    const root = scrollRoot.current;
-    const observer = new IntersectionObserver(
-      entries => {
-        const visible = entries
-          .filter(e => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) {
-          setActiveId(
-            (visible[0].target as HTMLElement).id.replace("section-", "")
-          );
-        }
-      },
-      { root, rootMargin: "-10% 0px -80% 0px", threshold: 0 }
-    );
-    root.querySelectorAll("[data-section]").forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, [launchConfig]);
 
   const onSelectNav = (id: string) => {
     document
@@ -214,9 +228,25 @@ export default function GameConfig() {
     .filter(item => newPlayer || !INI_ONLY_SECTIONS.includes(item.id))
     .filter(item => renderOptions || item.id !== "advanced");
 
+  const resolutionLimits = [
+    !launchConfig.Game.UnlockWidescreen &&
+      t("gameConfig.graphics.resolution.onlyClassic"),
+    !launchConfig.Game.UnlockHighResolution &&
+      t("gameConfig.graphics.resolution.onlyLow")
+  ].filter(Boolean);
+  const resolutionTip =
+    resolutionLimits.length > 0
+      ? t("gameConfig.graphics.resolution.hint", {
+          limits: resolutionLimits.join(
+            t("gameConfig.graphics.resolution.separator")
+          )
+        })
+      : undefined;
+
   const displaySchema: (Schema & SchemaItem)[] = [
     {
       label: t("gameConfig.graphics.resolution.label"),
+      tip: resolutionTip,
       type: "custom",
       render: () => (
         <ResolutionSelect
@@ -500,9 +530,9 @@ export default function GameConfig() {
   return (
     <div className="flex h-full">
       <aside className="flex w-48 shrink-0 flex-col border-r bg-background/70">
-        <SettingsNav
+        <GameConfigNav
+          scrollRoot={scrollRoot}
           items={navItems}
-          activeId={activeId}
           onSelect={onSelectNav}
         />
       </aside>

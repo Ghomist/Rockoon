@@ -26,10 +26,7 @@ export default function FormSection({
   children
 }: Props) {
   return (
-    <Card
-      id={id}
-      className="scroll-mt-4 gap-4 bg-card/80 py-5 backdrop-blur-[2px]"
-    >
+    <Card id={id} className="scroll-mt-4 gap-4 bg-card/92 py-5">
       <CardHeader className="px-5">
         <CardTitle className="flex items-center gap-2.5 text-[15px]">
           {Icon && (
