@@ -8,7 +8,11 @@ import { useAppStore } from "@/stores/app";
 import { useProfilesStore } from "@/stores/profiles";
 import { dialog, message } from "@/utils/ui/feedback";
 import VirtualKeyboard from "@/views/components/VirtualKeyboard";
-import { getKeyName } from "@/views/components/key";
+import {
+  ckKeySchema,
+  getCkKeyByPhysicCode,
+  getCkKeyName
+} from "@/views/components/ckKey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -100,8 +104,11 @@ export default function ModConfigSheet({ instancePath, file, onClose }: Props) {
       className: "sm:max-w-3xl",
       content: () => (
         <VirtualKeyboard
-          t={k => k}
+          t={t}
           value={Number.isFinite(parsed) ? parsed : 0}
+          // mod 配置里的 K 是 CKKEYBOARD 扫描码，不是游戏选项的按键编号
+          layout={ckKeySchema}
+          keyFromCode={getCkKeyByPhysicCode}
           onChange={v => {
             updateEntry(category, index, String(v));
             dialog.destroyAll();
@@ -277,7 +284,7 @@ function EntryField({
           onClick={onPickKey}
           className="w-28 justify-center font-mono"
         >
-          {getKeyName(Number(entry.value)) || entry.value}
+          {getCkKeyName(Number(entry.value)) || entry.value}
         </Button>
       );
     default:

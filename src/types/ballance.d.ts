@@ -114,6 +114,8 @@ type KeySchema = {
   display?: string;
   width?: number;
   disabled?: boolean;
+  /** 只占位置的空白（宽度取 width），用来把方向键等键区对齐 */
+  spacer?: boolean;
 };
 
 /** Profile 中捕获的游戏选项子集（不含成绩/进度，那些全局共享） */
