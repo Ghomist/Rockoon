@@ -311,7 +311,8 @@ const config = {
   read: () => WailsApp.ReadLauncherConfig(),
   write: (content: string) =>
     WailsApp.WriteLauncherConfig(content) as unknown as Promise<undefined>,
-  reset: () => WailsApp.ResetLauncherConfig() as unknown as Promise<undefined>
+  reset: () => WailsApp.ResetLauncherConfig() as unknown as Promise<undefined>,
+  readLegacyTauriPref: () => WailsApp.ReadLegacyTauriPref()
 };
 
 const network = {

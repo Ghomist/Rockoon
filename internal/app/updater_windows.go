@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/sys/windows/registry"
+
 	"rockoon/internal/win32"
 )
 
@@ -63,5 +65,35 @@ func cleanupOldUpdateFiles() {
 	if exe, err := os.Executable(); err == nil {
 		_ = os.Remove(exe + ".old")
 		_ = os.Remove(exe + ".new.part")
+		syncInstalledRegistryVersion(filepath.Dir(exe))
+	}
+}
+
+// syncInstalledRegistryVersion keeps Windows "Apps & Features" DisplayVersion in sync
+// when an NSIS-installed user later auto-updates rockoon.exe in-place via portable.json.
+func syncInstalledRegistryVersion(exeDir string) {
+	if AppVersionString == "" {
+		return
+	}
+	k, err := registry.OpenKey(
+		registry.CURRENT_USER,
+		`Software\Microsoft\Windows\CurrentVersion\Uninstall\rockoon`,
+		registry.QUERY_VALUE|registry.SET_VALUE,
+	)
+	if err != nil {
+		return
+	}
+	defer k.Close()
+	loc, _, err := k.GetStringValue("InstallLocation")
+	if err != nil {
+		return
+	}
+	loc = strings.Trim(strings.TrimSpace(loc), `"`)
+	if loc == "" || !strings.EqualFold(filepath.Clean(loc), filepath.Clean(exeDir)) {
+		return
+	}
+	cur, _, _ := k.GetStringValue("DisplayVersion")
+	if cur != AppVersionString {
+		_ = k.SetStringValue("DisplayVersion", AppVersionString)
 	}
 }

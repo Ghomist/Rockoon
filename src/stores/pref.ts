@@ -230,8 +230,26 @@ export const usePrefStore = create<PrefStore>()(
         console.warn("Failed to load launcher config.json, falling back:", e);
       }
 
-      // No config.json yet (or unreadable): perform one-time migration from legacy localStorage.
-      const legacy = readLegacyLocalStorage();
+      // No config.json yet (or unreadable): perform one-time migration from:
+      // 1) current WebView localStorage (3.0 pre-release users), or
+      // 2) Tauri 2.x WebView2 LevelDB (2.x users upgrading to 3.0).
+      let legacy = readLegacyLocalStorage();
+      let fromLocalStorage = Boolean(legacy && Object.keys(legacy).length > 0);
+      if (!fromLocalStorage) {
+        try {
+          const tauriRaw = await backend.config.readLegacyTauriPref();
+          if (tauriRaw) {
+            const parsed: unknown = JSON.parse(tauriRaw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              legacy = parsed as Record<string, unknown>;
+              console.info("Migrating legacy Tauri 2.x preferences to config.json");
+            }
+          }
+        } catch (e) {
+          console.warn("Legacy Tauri 2.x pref migration skipped:", e);
+        }
+      }
+
       if (legacy && Object.keys(legacy).length > 0) {
         const next = pickGlobalPref(legacy as Partial<PreferenceStore>);
         set(next);
@@ -259,7 +277,7 @@ export const usePrefStore = create<PrefStore>()(
               : undefined
         });
         loadedFromDisk = true;
-        migratedFromLocalStorage = true;
+        migratedFromLocalStorage = fromLocalStorage;
         await enqueuePrefWrite(serializePref(next));
       } else {
         const fresh = defaultState();
@@ -279,14 +297,17 @@ export const usePrefStore = create<PrefStore>()(
 
     async restore() {
       cancelPrefSave();
-      loadedFromDisk = false;
-      await backend.config.reset();
+      const fresh = defaultState();
       try {
         window.localStorage.clear();
       } catch {
         // ignore
       }
-      set(defaultState());
+      // Write a clean default config.json (instead of deleting it) so the next
+      // reload does not re-import legacy Tauri 2.x data.
+      await enqueuePrefWrite(serializePref(fresh));
+      set(fresh);
+      loadedFromDisk = true;
     }
   }))
 );

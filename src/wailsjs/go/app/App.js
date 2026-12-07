@@ -254,6 +254,10 @@ export function ReadLauncherConfig() {
   return window['go']['app']['App']['ReadLauncherConfig']();
 }
 
+export function ReadLegacyTauriPref() {
+  return window['go']['app']['App']['ReadLegacyTauriPref']();
+}
+
 export function ReadModConfig(arg1) {
   return window['go']['app']['App']['ReadModConfig'](arg1);
 }

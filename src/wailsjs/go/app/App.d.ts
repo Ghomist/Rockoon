@@ -132,6 +132,8 @@ export function ReadLaunchConfig(arg1:string):Promise<Record<string, Record<stri
 
 export function ReadLauncherConfig():Promise<string>;
 
+export function ReadLegacyTauriPref():Promise<string>;
+
 export function ReadModConfig(arg1:string):Promise<ballance.ModConfig>;
 
 export function ReadOptions(arg1:string):Promise<ballance.BallanceOptions>;

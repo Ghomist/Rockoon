@@ -99,3 +99,10 @@ func (a *App) ResetLauncherConfig() error {
 	}
 	return nil
 }
+
+// ReadLegacyTauriPref attempts a one-time read of Tauri 2.x's WebView2 localStorage
+// (`rockoon-pref`) on Windows so 2.x users keep all their settings after upgrading to 3.0.
+// Returns an empty string when not found or on non-Windows platforms.
+func (a *App) ReadLegacyTauriPref() string {
+	return readLegacyTauriPref()
+}
