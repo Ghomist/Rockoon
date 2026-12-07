@@ -106,7 +106,12 @@ jobs:
           SETUP_ASSET="rockoon_${VERSION}_x64-setup.exe"
           MAKENSIS=$(command -v makensis || echo "/c/Program Files (x86)/NSIS/makensis.exe")
           if [ ! -x "$MAKENSIS" ] && ! command -v "$MAKENSIS" >/dev/null 2>&1; then
-            echo "::error::makensis not found on runner"
+            echo "Installing NSIS via Chocolatey..."
+            choco install nsis -y --no-progress
+            MAKENSIS="/c/Program Files (x86)/NSIS/makensis.exe"
+          fi
+          if [ ! -x "$MAKENSIS" ] && ! command -v "$MAKENSIS" >/dev/null 2>&1; then
+            echo "::error::makensis not found even after installing NSIS"
             exit 1
           fi
           "$MAKENSIS" \
