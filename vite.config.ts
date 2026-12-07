@@ -26,16 +26,7 @@ export default defineConfig(async () => ({
         }
       : undefined,
     watch: {
-      // 3. tell vite to ignore watching `src-tauri` and agent/config dirs
-      ignored: [
-        "**/src-tauri/**",
-        "**/.agents/**",
-        "**/.claude/**",
-        "**/.codegraph/**",
-        "**/.omo/**",
-        "**/.wolf/**",
-        "**/.idea/**"
-      ]
+      ignored: ["**/build/**", "**/internal/**", "**/.idea/**"]
     }
   },
   build: {
