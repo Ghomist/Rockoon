@@ -40,10 +40,13 @@ if ($sdkExists) {
         exit 1
     }
 
-    # Extract SDK
+    # Extract SDK (use bsdtar built into Windows 10+/Server to avoid PowerShell 5.1 Expand-Archive .NET overload bugs)
     Write-Host "Extracting SDK..."
     try {
-        Expand-Archive -Path "BMLPlus-SDK.zip" -DestinationPath $Env:BMLP_TARGET_DIR -Force
+        tar -xf "BMLPlus-SDK.zip" -C $Env:BMLP_TARGET_DIR
+        if ($LASTEXITCODE -ne 0) {
+            throw "tar exited with code $LASTEXITCODE"
+        }
         Write-Host "Extraction completed"
     } catch {
         Write-Host "Failed to extract BMLPlus SDK: $_"
