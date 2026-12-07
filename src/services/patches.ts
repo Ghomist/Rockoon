@@ -5,7 +5,7 @@ import backend from "@/backend";
 import { hubFetch, hubUrl } from "@/services/hub";
 import { useAppStore } from "@/stores/app";
 import { useDownloadsStore } from "@/stores/downloads";
-import { usePrefStore } from "@/stores/pref";
+import { useInstanceStateStore } from "@/stores/instanceState";
 import { t } from "@/i18n";
 
 /** 补丁 = 下载站上由后台从上游 GitHub 同步的资源（BML / BML+ / 新 Player）。 */
@@ -57,61 +57,12 @@ function downloadUrl(
  */
 export type PatchInstallTarget = { version: number; tag: string } | null;
 
-/**
- * 兼容旧安装的版本记录。
- * 早期版本把补丁版本写在启动器配置里，且 key 只有补丁名没有游戏目录，
- * 多个游戏目录会互相串；现在改用游戏目录里的记录文件，这个只读不写。
- */
-export function installedVersion(key: string): string | undefined {
-  return usePrefStore.getState().patchVersions?.[key] || undefined;
-}
-
-/** 记录文件的目录 / 文件名（固定在游戏根目录下，与补丁装到哪无关） */
-const PATCH_RECORD_DIR = "ModLoader";
-const PATCH_RECORD_FILE = ".rockoon-patch.json";
-
-type PatchRecordEntry = { tag: string; at: string };
-type PatchRecord = Record<string, PatchRecordEntry>;
-
-async function patchRecordDir(instancePath: string): Promise<string> {
-  return join(instancePath, PATCH_RECORD_DIR);
-}
-
-/**
- * 读游戏目录里的补丁记录。
- * 读不到 / 解析不了都当成空记录 —— 它只用来展示版本号，坏了不该拦住任何操作。
- */
-/**
- * 最近一次读到的记录（按游戏目录缓存）。
- * 记录文件是异步读的，而 Player 的「构建/版本」两个 getter 是同步的（UI 里直接调用），
- * 所以 detectInstalled 读完之后这里留一份供它们同步取用。
- */
-let recordCache: { instancePath: string; record: PatchRecord } | null = null;
-
 async function readPatchRecord(instancePath: string): Promise<PatchRecord> {
-  try {
-    const path = await join(
-      await patchRecordDir(instancePath),
-      PATCH_RECORD_FILE
-    );
-    if (!(await backend.exists(path))) {
-      recordCache = { instancePath, record: {} };
-      return {};
-    }
-    const parsed: unknown = JSON.parse(await backend.readTextFile(path));
-    const record =
-      parsed && typeof parsed === "object" ? (parsed as PatchRecord) : {};
-    recordCache = { instancePath, record };
-    return record;
-  } catch (e) {
-    console.warn("Read patch record failed:", e);
-    recordCache = { instancePath, record: {} };
-    return {};
-  }
+  return useInstanceStateStore.getState().readPatchRecords(instancePath);
 }
 
 /**
- * 往游戏目录的记录文件里写一条已安装版本（合并已有内容）。
+ * 往实例的 `.rockoon/instance.json` 里写一条已安装版本（合并已有内容）。
  * 写失败只记日志：绝不能因为记不上版本而让安装失败。
  */
 async function writePatchRecord(
@@ -120,14 +71,9 @@ async function writePatchRecord(
   tag: string
 ): Promise<void> {
   try {
-    const dir = await patchRecordDir(instancePath);
-    await backend.mkdir(dir);
-    const record = await readPatchRecord(instancePath);
-    record[key] = { tag, at: new Date().toISOString() };
-    await backend.writeTextFile(
-      await join(dir, PATCH_RECORD_FILE),
-      JSON.stringify(record, null, 2)
-    );
+    await useInstanceStateStore
+      .getState()
+      .setPatchRecord(instancePath, key, tag);
   } catch (e) {
     console.warn("Write patch record failed:", e);
   }
@@ -139,13 +85,7 @@ async function removePatchRecordEntry(
   key: string
 ): Promise<void> {
   try {
-    const record = await readPatchRecord(instancePath);
-    if (!(key in record)) return;
-    Reflect.deleteProperty(record, key);
-    await backend.writeTextFile(
-      await join(await patchRecordDir(instancePath), PATCH_RECORD_FILE),
-      JSON.stringify(record, null, 2)
-    );
+    await useInstanceStateStore.getState().removePatchRecord(instancePath, key);
   } catch (e) {
     console.warn("Remove patch record entry failed:", e);
   }
@@ -170,8 +110,7 @@ export async function detectInstalled(
   instancePath: string
 ): Promise<string | null> {
   const record = await readPatchRecord(instancePath);
-  const recorded = (key: string) =>
-    record[key]?.tag ?? installedVersion(key) ?? "";
+  const recorded = (key: string) => record[key]?.tag ?? "";
 
   if (isPlayerPatch(component.key) || component.key in LOADER_OF) {
     const found = await backend.gameComponents(instancePath);
@@ -415,11 +354,11 @@ export async function detectPlayer(instancePath: string): Promise<boolean> {
   }
 }
 
-/** Player 在记录文件里的版本（记录文件异步读，这里只读缓存） */
+/** Player 在当前实例 `.rockoon/instance.json` 里的版本记录 */
 function playerRecordVersions(): Partial<
   Record<(typeof PLAYER_KEYS)[number], string>
 > {
-  const record = recordCache?.record ?? {};
+  const record = useInstanceStateStore.getState().patches ?? {};
   return Object.fromEntries(
     PLAYER_KEYS.filter(key => record[key]?.tag).map(key => [
       key,
@@ -436,24 +375,12 @@ export function installedPlayerBuild():
     playerRecordVersions()
   ) as (typeof PLAYER_KEYS)[number][];
   if (fromRecord.length === 1) return fromRecord[0];
-  if (fromRecord.length > 1) return undefined;
-  // 记录文件里没有（老版本装的）→ 退回老配置
-  const versions = usePrefStore.getState().patchVersions ?? {};
-  const hits = PLAYER_KEYS.filter(key => versions[key]);
-  return hits.length === 1 ? hits[0] : undefined;
+  return undefined;
 }
 
 /** 新 Player 的版本号（不管当时装的是哪种构建） */
 export function installedPlayerVersion(): string | undefined {
-  const fromRecord = Object.values(playerRecordVersions()).find(value =>
-    Boolean(value)
-  );
-  if (fromRecord) return fromRecord;
-  // 记录文件里没有（老版本装的）→ 退回老配置
-  const versions = usePrefStore.getState().patchVersions ?? {};
-  return (
-    versions[DEFAULT_PLAYER_KEY] ?? versions["player-msvc2022"] ?? undefined
-  );
+  return Object.values(playerRecordVersions()).find(value => Boolean(value));
 }
 
 /** 找出与它互斥、且当前确实装着的补丁（装之前要先处理掉这些） */
@@ -491,14 +418,7 @@ export async function resolveConflicts(
         await backend.disable(dir, disable.file);
       }
     }
-    // 记录里也要清掉（老配置和游戏目录记录都要），否则下次检测还会认为它装着
-    usePrefStore.setState(s => ({
-      patchVersions: Object.fromEntries(
-        Object.entries(s.patchVersions ?? {}).filter(
-          ([key]) => key !== other.key
-        )
-      )
-    }));
+    // 记录里也要清掉，否则下次检测还会认为它装着
     await removePatchRecordEntry(instancePath, other.key);
     handled.push(other);
   }
@@ -516,7 +436,7 @@ export async function checkPatchUpdates(
   instancePath: string
 ): Promise<PatchUpdate[]> {
   const components = await fetchPatches();
-  const seen = usePrefStore.getState().seenPatchVersions ?? {};
+  const seen = useInstanceStateStore.getState().seenPatchVersions ?? {};
   const out: PatchUpdate[] = [];
 
   for (const component of components) {
@@ -535,10 +455,5 @@ export async function checkPatchUpdates(
 
 /** 记下「这个版本我不更新了」，下次不再弹 */
 export function dismissPatchUpdate(component: PatchComponent): void {
-  usePrefStore.setState(s => ({
-    seenPatchVersions: {
-      ...(s.seenPatchVersions ?? {}),
-      [component.key]: component.latest
-    }
-  }));
+  useInstanceStateStore.getState().markPatchSeen(component.key, component.latest);
 }

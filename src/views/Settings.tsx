@@ -20,7 +20,6 @@ import { changeInstanceFolder, useVanillaInstall } from "@/services/game";
 import { useCapabilitiesStore } from "@/stores/capabilities";
 import { useT } from "@/i18n";
 import { dialog, message } from "@/utils/ui/feedback";
-import storage from "@/utils/storage";
 import { isMac } from "@/utils/platform";
 import WineSettings from "@/views/components/WineSettings";
 import FormSection from "@/views/components/FormSection";
@@ -234,6 +233,14 @@ export default function Settings() {
   const debugSchema: (Schema & SchemaItem)[] = [
     {
       type: "button",
+      label: t("settings.openConfigDir"),
+      onClick: async () => {
+        const dir = await backend.config.getDir();
+        await backend.openInExplorer(dir);
+      }
+    },
+    {
+      type: "button",
       label: t("common.action.openDevtools"),
       onClick: () => backend.openDevtools()
     },
@@ -246,8 +253,8 @@ export default function Settings() {
           content: t("settings.clearStorage.title"),
           positiveText: t("common.dialog.confirm"),
           negativeText: t("common.dialog.cancel"),
-          onPositiveClick: () => {
-            storage.clear();
+          onPositiveClick: async () => {
+            await usePrefStore.getState().restore();
             onReload();
           }
         });

@@ -7,7 +7,7 @@ import { importFromUrl } from "@/services/brp";
 import { buildImportQueue, packageIdFromUrl } from "@/services/deepLinkImport";
 import { hubFetch, hubUrl } from "@/services/hub";
 import { useAppStore } from "@/stores/app";
-import { usePrefStore } from "@/stores/pref";
+import { useInstanceStateStore } from "@/stores/instanceState";
 import { message } from "@/utils/ui/feedback";
 
 /**
@@ -177,20 +177,17 @@ export async function installedCopiesOf(
 
 /** 用户还没说过「稍后」的更新：弹窗只提示这些，页面上的更新按钮不受影响 */
 export function unseenUpdates(updates: ResourceUpdate[]): ResourceUpdate[] {
-  const seen = usePrefStore.getState().seenResourceUpdates ?? {};
+  const seen = useInstanceStateStore.getState().seenResourceUpdates ?? {};
   return updates.filter(u => seen[u.hub.package.id] !== u.hub.latest_version);
 }
 
 /** 记下这批新版已经提示过，同一版本不再弹窗 */
 export function dismissResourceUpdates(updates: ResourceUpdate[]): void {
-  usePrefStore.setState(s => ({
-    seenResourceUpdates: {
-      ...(s.seenResourceUpdates ?? {}),
-      ...Object.fromEntries(
-        updates.map(u => [u.hub.package.id, u.hub.latest_version])
-      )
-    }
-  }));
+  useInstanceStateStore.getState().markResourceUpdatesSeen(
+    Object.fromEntries(
+      updates.map(u => [u.hub.package.id, u.hub.latest_version])
+    )
+  );
 }
 
 /**

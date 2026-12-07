@@ -64,6 +64,10 @@ export function GameComponents(arg1:string):Promise<ballance.GameComponents>;
 
 export function GetCommonDirs():Promise<Array<string>>;
 
+export function GetConfigDir():Promise<string>;
+
+export function GetConfigPath():Promise<string>;
+
 export function GetStartupDeepLinks():Promise<Array<string>>;
 
 export function GetTempDir():Promise<string>;
@@ -126,6 +130,8 @@ export function ReadGameLog(arg1:string,arg2:number):Promise<app.GameLogContent>
 
 export function ReadLaunchConfig(arg1:string):Promise<Record<string, Record<string, string>>>;
 
+export function ReadLauncherConfig():Promise<string>;
+
 export function ReadModConfig(arg1:string):Promise<ballance.ModConfig>;
 
 export function ReadOptions(arg1:string):Promise<ballance.BallanceOptions>;
@@ -135,6 +141,8 @@ export function ReadTextFile(arg1:string):Promise<string>;
 export function RemoveDir(arg1:string):Promise<void>;
 
 export function Rename(arg1:string,arg2:string):Promise<void>;
+
+export function ResetLauncherConfig():Promise<void>;
 
 export function ResetWinePrefix():Promise<app.WineStatus>;
 
@@ -183,5 +191,7 @@ export function WindowUnminimize():Promise<void>;
 export function WineStatus():Promise<app.WineStatus>;
 
 export function WriteFile(arg1:string,arg2:string):Promise<void>;
+
+export function WriteLauncherConfig(arg1:string):Promise<void>;
 
 export function WriteTextFile(arg1:string,arg2:string):Promise<void>;

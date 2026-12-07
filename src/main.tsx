@@ -2,9 +2,7 @@ import "@/assets/styles.css";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { centerWindow } from "@/platform/window";
 import { initStores } from "@/stores";
-import { usePrefStore } from "@/stores/pref";
 import { useCapabilitiesStore } from "@/stores/capabilities";
 import { switchLanguage, useI18nStore } from "@/i18n";
 import { checkForUpdate } from "@/services/updater";
@@ -36,10 +34,6 @@ createRoot(rootEl).render(
 );
 
 initStores().catch(e => console.error("initStores failed:", e));
-
-if (usePrefStore.getState().centerWindow) {
-  centerWindow().catch(() => {});
-}
 
 setTimeout(() => {
   const { selfUpdate, portableUpdate } = useCapabilitiesStore.getState();

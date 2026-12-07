@@ -729,6 +729,7 @@
     "checkingUpdate": "正在检查更新...",
     "noUpdate": "当前已是最新版本",
     "debug": "调试",
+    "openConfigDir": "打开配置目录",
     "labs": "实验功能",
     "enableTasEditor": "TAS 编辑器",
     "enableTasEditorTip": "逐帧编辑 BallanceTAS 录像、一键在嵌入的游戏里回放。打开后侧边栏「下载任务」上方会出现入口",

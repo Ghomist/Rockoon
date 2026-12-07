@@ -101,7 +101,7 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
     if (!instancePath) return;
     await backend.writeTextFile(
       await profilesFilePath(instancePath),
-      JSON.stringify(get().index)
+      `${JSON.stringify(get().index, null, 2)}\n`
     );
   },
 

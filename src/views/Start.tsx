@@ -16,6 +16,7 @@ import {
   Trophy
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
+import { useInstanceStateStore } from "@/stores/instanceState";
 import { usePrefStore } from "@/stores/pref";
 import {
   launchInstance,
@@ -75,8 +76,8 @@ export default function Start() {
   const runningInstancePid = useAppStore(s => s.runningInstancePid);
   // 导入资源包、切换配置都会 triggerRefresh，地图 / 模组数要跟着重数
   const refreshKey = useAppStore(s => s.refreshKey);
-  const playtime = usePrefStore(s => s.playtime);
-  const lastPlayedAt = usePrefStore(s => s.lastPlayedAt);
+  const playtime = useInstanceStateStore(s => s.playtime);
+  const lastPlayedAt = useInstanceStateStore(s => s.lastPlayedAt);
   const language = usePrefStore(s => s.language);
   // 与设置页「安装新游戏」同一套流程
   const { start: installGame, optionsDialog: gameOptions } =

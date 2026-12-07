@@ -305,6 +305,15 @@ const logs = {
     WailsApp.ClearGameLog(path) as unknown as Promise<undefined>
 };
 
+const config = {
+  getDir: () => WailsApp.GetConfigDir(),
+  getPath: () => WailsApp.GetConfigPath(),
+  read: () => WailsApp.ReadLauncherConfig(),
+  write: (content: string) =>
+    WailsApp.WriteLauncherConfig(content) as unknown as Promise<undefined>,
+  reset: () => WailsApp.ResetLauncherConfig() as unknown as Promise<undefined>
+};
+
 const network = {
   apply: (config: DownloadProxyConfig) =>
     WailsApp.SetNetworkConfig(
@@ -323,6 +332,7 @@ export default {
   ...fs,
   ...processApi,
   ...game,
+  config,
   patches,
   blender,
   vanilla,

@@ -118,6 +118,14 @@ export function GetCommonDirs() {
   return window['go']['app']['App']['GetCommonDirs']();
 }
 
+export function GetConfigDir() {
+  return window['go']['app']['App']['GetConfigDir']();
+}
+
+export function GetConfigPath() {
+  return window['go']['app']['App']['GetConfigPath']();
+}
+
 export function GetStartupDeepLinks() {
   return window['go']['app']['App']['GetStartupDeepLinks']();
 }
@@ -242,6 +250,10 @@ export function ReadLaunchConfig(arg1) {
   return window['go']['app']['App']['ReadLaunchConfig'](arg1);
 }
 
+export function ReadLauncherConfig() {
+  return window['go']['app']['App']['ReadLauncherConfig']();
+}
+
 export function ReadModConfig(arg1) {
   return window['go']['app']['App']['ReadModConfig'](arg1);
 }
@@ -260,6 +272,10 @@ export function RemoveDir(arg1) {
 
 export function Rename(arg1, arg2) {
   return window['go']['app']['App']['Rename'](arg1, arg2);
+}
+
+export function ResetLauncherConfig() {
+  return window['go']['app']['App']['ResetLauncherConfig']();
 }
 
 export function ResetWinePrefix() {
@@ -356,6 +372,10 @@ export function WineStatus() {
 
 export function WriteFile(arg1, arg2) {
   return window['go']['app']['App']['WriteFile'](arg1, arg2);
+}
+
+export function WriteLauncherConfig(arg1) {
+  return window['go']['app']['App']['WriteLauncherConfig'](arg1);
 }
 
 export function WriteTextFile(arg1, arg2) {

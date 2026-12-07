@@ -495,6 +495,7 @@
     "checkingUpdate": "Checking for updates...",
     "noUpdate": "Already up to date",
     "debug": "Debug",
+    "openConfigDir": "Open config folder",
     "labs": "Experimental",
     "enableTasEditor": "TAS editor",
     "enableTasEditorTip": "Edit BallanceTAS records frame by frame and play them back in an embedded game. When on, an entry appears in the sidebar above Downloads",

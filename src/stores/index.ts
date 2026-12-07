@@ -1,9 +1,15 @@
 import backend from "@/backend";
 import { switchLanguage } from "@/i18n";
-import { withDebounce } from "@/utils/common";
+import { centerWindow } from "@/platform/window";
 import { join } from "@/platform/path";
 import { useAppStore } from "./app";
-import { usePrefStore } from "./pref";
+import {
+  clearLegacyLocalStorage,
+  flushPrefSave,
+  schedulePrefSave,
+  usePrefStore
+} from "./pref";
+import { flushInstanceStateSave } from "./instanceState";
 import { useProfilesStore } from "./profiles";
 import { useCapabilitiesStore } from "./capabilities";
 import { initDownloadProxy } from "@/services/network";
@@ -58,21 +64,35 @@ function scheduleOptionsSave(instancePath: string, options: BallanceOptions) {
  */
 export const initStores = async (): Promise<void> => {
   try {
-    const prefStore = usePrefStore.getState();
+    // 1. Load global launcher config from `<UserConfigDir>/Rockoon/config.json`
+    //    (with automatic one-time migration from legacy WebView localStorage).
+    const { migratedFromLocalStorage } = await usePrefStore.getState().load();
+    backend.config
+      .getPath()
+      .then(p => console.info("Launcher config path:", p))
+      .catch(() => {});
 
-    // 1. Persist pref to localStorage (debounced).
-    usePrefStore.subscribe(withDebounce(() => usePrefStore.getState().save()));
+    // 1a. Persist subsequent global pref edits to config.json (debounced & serialized).
+    usePrefStore.subscribe(() => schedulePrefSave());
 
-    // 1b. 下载代理：Rust 那边只存内存，启动时推一次，之后跟着 pref 变。
+    if (usePrefStore.getState().centerWindow) {
+      centerWindow().catch(() => {});
+    }
+
+    // 1b. 下载代理：Go 那边只存内存，启动时推一次，之后跟着 pref 变。
     initDownloadProxy();
+
+    // 1c. Sync initial language + follow changes early so boot dialogs match.
+    syncLanguage();
 
     // 2. 先问后端这份产物是安装版还是单文件版（决定自更新走哪条路），赶在 booted 之前问完。
     await useCapabilitiesStore.getState().load();
 
-    // 3. Load single instance + profiles。
+    // 3. Load single instance + `.rockoon/instance.json` + `.rockoon/profiles.json`。
     //    - 记住的实例还在：直接用；
     //    - 没有记住 / 已经不在了：看启动器自己所在的文件夹（绿色版：游戏和启动器摆同层）——
     //      这样把启动器丢进游戏目录的用户一进来就直接识别到，不用先手动选一遍。
+    const prefStore = usePrefStore.getState();
     let loaded = false;
     if (prefStore.instancePath) {
       loaded = await useAppStore
@@ -84,10 +104,13 @@ export const initStores = async (): Promise<void> => {
       await useProfilesStore.getState().load();
     }
 
-    // 4. Sync initial language + follow changes.
-    syncLanguage();
+    // 3b. Only clear legacy localStorage after both config.json and instance.json
+    //     have had a chance to migrate their respective fields.
+    if (migratedFromLocalStorage) {
+      clearLegacyLocalStorage();
+    }
 
-    // 5. selectedInstanceData.options changes → write back to Database.tdb.
+    // 4. selectedInstanceData.options changes → write back to Database.tdb.
     //    applyState produces a new options object, so reference equality is enough.
     useAppStore.subscribe(
       s => s.selectedInstanceData?.options,
@@ -98,8 +121,12 @@ export const initStores = async (): Promise<void> => {
       }
     );
 
-    // 关窗口前把还没写的选项写掉
-    window.addEventListener("beforeunload", () => void flushOptionsSave());
+    // 关窗口前把还没写的选项和配置写掉
+    window.addEventListener("beforeunload", () => {
+      void flushOptionsSave();
+      void flushPrefSave();
+      void flushInstanceStateSave();
+    });
   } finally {
     // 不管加载成没成，都要告诉界面「加载结束了」—— 否则没实例时会一直停在开屏，
     // 有实例时又会在加载完前先闪一下「选实例」的引导页。

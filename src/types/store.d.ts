@@ -35,12 +35,6 @@ type PreferenceStore = {
   /** 唯一实例（Ballance 安装目录）路径 */
   instancePath?: string;
 
-  /** 总游玩时间（单位：秒），单一实例全局累计 */
-  playtime: number;
-
-  /** 上次游玩时间（毫秒时间戳，游戏运行中持续刷新）；没玩过为空 */
-  lastPlayedAt?: number;
-
   /** 启动后隐藏启动器窗口 */
   hideWinWhenLaunch: boolean;
 
@@ -108,20 +102,43 @@ type PreferenceStore = {
 
   /** 点击地图行时是否弹出确认启动对话框 */
   confirmLaunchMap: boolean;
-  /** 已安装补丁的版本记录：{ [组件键]: 版本号 }（只记 Rockoon 自己装的） */
-  patchVersions: Record<string, string>;
+
   /** 制图工具用的 Blender（用户手选的；没选就用自动找到的第一个） */
   blenderPath?: string;
-  /** 用户已经忽略过更新提示的补丁：{ [组件键]: 提示过的版本号 } */
-  seenPatchVersions: Record<string, string>;
-  /** 资源 id → 已经提示过的最新版本号：同一版本不再弹窗（页面上的更新按钮不受影响） */
-  seenResourceUpdates: Record<string, number>;
+
   /** 下载代理模式（系统 / 自定义 / 直连） */
   downloadProxyMode: DownloadProxyMode;
+
   /** 自定义下载代理地址，如 http://127.0.0.1:7890（只有 custom 模式才用） */
   downloadProxy: string;
+
   /** 下载站用哪个域名：主域名被运营商拦时才需要切备用（不做自动切换） */
   downloadOriginMode: DownloadOriginMode;
+};
+
+type PatchRecordEntry = {
+  tag: string;
+  at: string;
+};
+
+type PatchRecord = Record<string, PatchRecordEntry>;
+
+/** 保存在 `<instance>/.rockoon/instance.json` 的实例级持久化状态 */
+type InstanceStateData = {
+  /** 本实例总游玩时间（单位：秒） */
+  playtime: number;
+
+  /** 本实例上次游玩时间（毫秒时间戳）；没玩过为空 */
+  lastPlayedAt?: number;
+
+  /** 用户在本实例已经忽略过更新提示的补丁：{ [组件键]: 提示过的版本号 } */
+  seenPatchVersions: Record<string, string>;
+
+  /** 资源 id → 本实例已提示过的最新版本号：同一版本不再弹窗 */
+  seenResourceUpdates: Record<string, number>;
+
+  /** Rockoon 安装补丁的版本记录（PE 读不出版本时用于兜底展示） */
+  patches: PatchRecord;
 };
 
 type ProfileStore = {
