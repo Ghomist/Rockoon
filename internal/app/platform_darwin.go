@@ -161,3 +161,23 @@ func platformBbpKeyword() string {
 	}
 	return "linux"
 }
+
+func platformExtraLogs() []GameLogSource {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	p := wineLogPath()
+	src := GameLogSource{
+		ID:       "wine",
+		Name:     "wine.log",
+		Category: "wine",
+		Path:     p,
+		RelPath:  "wine.log",
+	}
+	if st, err := os.Stat(p); err == nil && !st.IsDir() {
+		src.Exists = true
+		src.Size = st.Size()
+		src.ModTime = st.ModTime().UnixMilli()
+	}
+	return []GameLogSource{src}
+}

@@ -36,6 +36,8 @@ export function Check(arg1:number):Promise<boolean>;
 
 export function CleanupOldExe():Promise<void>;
 
+export function ClearGameLog(arg1:string):Promise<void>;
+
 export function ConvertTexture(arg1:string):Promise<string>;
 
 export function Copy(arg1:string,arg2:string):Promise<void>;
@@ -86,6 +88,8 @@ export function List(arg1:string,arg2:Array<string>):Promise<Array<app.ManagedFi
 
 export function ListDirs(arg1:string):Promise<Array<string>>;
 
+export function ListGameLogs(arg1:string):Promise<Array<app.GameLogSource>>;
+
 export function Log(arg1:string,arg2:string):Promise<void>;
 
 export function LogLevel():Promise<string>;
@@ -117,6 +121,8 @@ export function PrepareWinePrefix():Promise<app.WineStatus>;
 export function ReadClipboardMap(arg1:string):Promise<any>;
 
 export function ReadFile(arg1:string):Promise<string>;
+
+export function ReadGameLog(arg1:string,arg2:number):Promise<app.GameLogContent>;
 
 export function ReadLaunchConfig(arg1:string):Promise<Record<string, Record<string, string>>>;
 

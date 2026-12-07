@@ -100,6 +100,54 @@ export namespace app {
 	        this.extensions = source["extensions"];
 	    }
 	}
+	export class GameLogContent {
+	    path: string;
+	    exists: boolean;
+	    content: string;
+	    totalSize: number;
+	    modTime: number;
+	    truncated: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new GameLogContent(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.exists = source["exists"];
+	        this.content = source["content"];
+	        this.totalSize = source["totalSize"];
+	        this.modTime = source["modTime"];
+	        this.truncated = source["truncated"];
+	    }
+	}
+	export class GameLogSource {
+	    id: string;
+	    name: string;
+	    category: string;
+	    path: string;
+	    relPath: string;
+	    exists: boolean;
+	    size: number;
+	    modTime: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GameLogSource(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.category = source["category"];
+	        this.path = source["path"];
+	        this.relPath = source["relPath"];
+	        this.exists = source["exists"];
+	        this.size = source["size"];
+	        this.modTime = source["modTime"];
+	    }
+	}
 	export class ManagedFile {
 	    name: string;
 	    size: number;

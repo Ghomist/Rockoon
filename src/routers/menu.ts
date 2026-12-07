@@ -19,6 +19,7 @@ export const preloadPages = () => {
 const Start = page(() => import("@/views/Start"));
 const GameConfig = page(() => import("@/views/GameConfig"));
 const GameData = page(() => import("@/views/GameData"));
+const GameLogs = page(() => import("@/views/GameLogs"));
 const ResourcesMaps = page(() => import("@/views/ResourcesMaps"));
 const ResourcesMods = page(() => import("@/views/ResourcesMods"));
 const ResourcesSkys = page(() => import("@/views/ResourcesSkys"));
@@ -109,6 +110,7 @@ export const getMenuItems = (): SidebarItem[] => [
     view: GameConfig
   },
   { label: t("menu.data"), route: "/data", icon: "trophy", view: GameData },
+  { label: t("menu.logs"), route: "/logs", icon: "scroll-text", view: GameLogs },
   { section: t("menu.section.resources") },
   {
     label: t("menu.maps"),

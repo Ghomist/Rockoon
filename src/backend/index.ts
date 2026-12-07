@@ -276,6 +276,35 @@ const vanilla = {
     ) as unknown as Promise<VanillaFileState[]>
 };
 
+export interface GameLogSource {
+  id: string;
+  name: string;
+  category: "bml" | "player" | "wine" | "other";
+  path: string;
+  relPath: string;
+  exists: boolean;
+  size: number;
+  modTime: number;
+}
+
+export interface GameLogContent {
+  path: string;
+  exists: boolean;
+  content: string;
+  totalSize: number;
+  modTime: number;
+  truncated: boolean;
+}
+
+const logs = {
+  list: (instancePath: string) =>
+    WailsApp.ListGameLogs(instancePath) as unknown as Promise<GameLogSource[]>,
+  read: (path: string, maxBytes = 0) =>
+    WailsApp.ReadGameLog(path, maxBytes) as unknown as Promise<GameLogContent>,
+  clear: (path: string) =>
+    WailsApp.ClearGameLog(path) as unknown as Promise<undefined>
+};
+
 const network = {
   apply: (config: DownloadProxyConfig) =>
     WailsApp.SetNetworkConfig(
@@ -298,5 +327,6 @@ export default {
   blender,
   vanilla,
   network,
-  wine
+  wine,
+  logs
 };

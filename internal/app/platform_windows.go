@@ -125,3 +125,7 @@ func platformBlenderCandidates() []string {
 func platformBbpKeyword() string {
 	return "windows"
 }
+
+func platformExtraLogs() []GameLogSource {
+	return nil
+}

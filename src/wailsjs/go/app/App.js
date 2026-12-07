@@ -62,6 +62,10 @@ export function CleanupOldExe() {
   return window['go']['app']['App']['CleanupOldExe']();
 }
 
+export function ClearGameLog(arg1) {
+  return window['go']['app']['App']['ClearGameLog'](arg1);
+}
+
 export function ConvertTexture(arg1) {
   return window['go']['app']['App']['ConvertTexture'](arg1);
 }
@@ -162,6 +166,10 @@ export function ListDirs(arg1) {
   return window['go']['app']['App']['ListDirs'](arg1);
 }
 
+export function ListGameLogs(arg1) {
+  return window['go']['app']['App']['ListGameLogs'](arg1);
+}
+
 export function Log(arg1, arg2) {
   return window['go']['app']['App']['Log'](arg1, arg2);
 }
@@ -224,6 +232,10 @@ export function ReadClipboardMap(arg1) {
 
 export function ReadFile(arg1) {
   return window['go']['app']['App']['ReadFile'](arg1);
+}
+
+export function ReadGameLog(arg1, arg2) {
+  return window['go']['app']['App']['ReadGameLog'](arg1, arg2);
 }
 
 export function ReadLaunchConfig(arg1) {
