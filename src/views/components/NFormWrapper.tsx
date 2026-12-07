@@ -1,11 +1,4 @@
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type ComponentType
-} from "react";
+import { Fragment, type ReactNode, type ComponentType } from "react";
 import { t } from "@/i18n";
 import { dialog } from "@/utils/ui/feedback";
 import { getKeyName } from "./key";
@@ -155,34 +148,15 @@ interface NFormWrapperProps {
 }
 
 export default function NFormWrapper({ schema }: NFormWrapperProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [labelWidth, setLabelWidth] = useState(220);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const w = entry.contentRect.width;
-        setLabelWidth(Math.max(140, Math.min(360, w * 0.35)));
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   return (
-    <div ref={containerRef} className="flex flex-col">
-          {schema.map((x, i) => (
-            <div
-              key={i}
-              className="flex flex-col gap-2 border-b py-3 last:border-b-0 md:flex-row md:items-center"
-            >
-              {/* Label column */}
-              <div
-                className="shrink-0 md:pr-4"
-                style={{ width: `${labelWidth}px` }}
-              >
+    <div className="flex flex-col">
+      {schema.map((x, i) => (
+        <div
+          key={i}
+          className="flex flex-col gap-2 border-b py-3 last:border-b-0 md:flex-row md:items-center"
+        >
+          {/* Label column */}
+          <div className="w-full shrink-0 md:w-[35%] md:max-w-[360px] md:min-w-[140px] md:pr-4">
                 <div className="flex items-center gap-1">
                   <Label className="text-sm font-medium">{x.label}</Label>
                   {x.tip && (

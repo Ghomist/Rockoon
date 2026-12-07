@@ -111,7 +111,7 @@ function MainLayout() {
       <header
         data-tauri-drag-region
         className={cn(
-          "relative z-20 flex h-12 shrink-0 items-stretch gap-4 border-b bg-sidebar/85 pr-2 backdrop-blur-sm",
+          "relative z-20 flex h-12 shrink-0 items-stretch gap-4 border-b bg-sidebar/95 pr-2",
           isMac ? "pl-21" : "pl-3.5"
         )}
       >
@@ -152,7 +152,7 @@ function MainLayout() {
             the layout. Sidebar/main sit on top via their own bg-background. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
+          className="pointer-events-none absolute inset-0 overflow-hidden contain-strict [transform:translateZ(0)]"
         >
           <AppBackground />
         </div>

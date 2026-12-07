@@ -528,8 +528,8 @@ export default function GameConfig() {
   ];
 
   return (
-    <div className="flex h-full">
-      <aside className="flex w-48 shrink-0 flex-col border-r bg-background/70">
+    <div className="flex h-full overflow-hidden">
+      <aside className="flex w-48 shrink-0 flex-col border-r bg-background/85 contain-strict">
         <GameConfigNav
           scrollRoot={scrollRoot}
           items={navItems}
@@ -537,11 +537,10 @@ export default function GameConfig() {
         />
       </aside>
 
-      <div ref={scrollRoot} className="flex-1 overflow-auto">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <PageHeader
           icon={SlidersHorizontal}
           title={t("menu.options")}
-          className="sticky top-0 z-10"
           actions={
             <Button variant="outline" size="sm" onClick={onOpenConfig}>
               <FileText className="size-4" />
@@ -550,7 +549,11 @@ export default function GameConfig() {
           }
         />
 
-        <div className="stagger mx-auto flex w-full max-w-4xl flex-col gap-4 p-5 lg:p-6">
+        <div
+          ref={scrollRoot}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain [will-change:scroll-position]"
+        >
+          <div className="stagger mx-auto flex w-full max-w-4xl flex-col gap-4 p-5 lg:p-6">
           {!newPlayer && (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
               <Sparkles className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -568,20 +571,20 @@ export default function GameConfig() {
           )}
 
           {newPlayer && (
-            <section id="section-display" data-section className="scroll-mt-16">
+            <section id="section-display" data-section className="scroll-mt-4">
               <FormSection title={t("gameConfig.nav.display")} icon={Monitor}>
                 <NFormWrapper schema={displaySchema} />
               </FormSection>
             </section>
           )}
 
-          <section id="section-audio" data-section className="scroll-mt-16">
+          <section id="section-audio" data-section className="scroll-mt-4">
             <FormSection title={t("gameConfig.nav.audio")} icon={Volume2}>
               <NFormWrapper schema={audioSchema} />
             </FormSection>
           </section>
 
-          <section id="section-controls" data-section className="scroll-mt-16">
+          <section id="section-controls" data-section className="scroll-mt-4">
             <FormSection title={t("gameConfig.nav.controls")} icon={Gamepad2}>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {keyBindings.map(k => (
@@ -631,7 +634,7 @@ export default function GameConfig() {
             </FormSection>
           </section>
 
-          <section id="section-gameplay" data-section className="scroll-mt-16">
+          <section id="section-gameplay" data-section className="scroll-mt-4">
             <FormSection title={t("gameConfig.nav.gameplay")} icon={BookOpen}>
               <NFormWrapper schema={gameplaySchema} />
               {newPlayer ? (
@@ -647,7 +650,7 @@ export default function GameConfig() {
           </section>
 
           {newPlayer && (
-            <section id="section-compat" data-section className="scroll-mt-16">
+            <section id="section-compat" data-section className="scroll-mt-4">
               <FormSection title={t("gameConfig.nav.compat")} icon={Wrench}>
                 <NFormWrapper schema={compatSchema} />
               </FormSection>
@@ -658,7 +661,7 @@ export default function GameConfig() {
             <section
               id="section-graphics"
               data-section
-              className="scroll-mt-16"
+              className="scroll-mt-4"
             >
               <FormSection
                 title={t("gameConfig.nav.graphics")}
@@ -677,7 +680,7 @@ export default function GameConfig() {
             <section
               id="section-advanced"
               data-section
-              className="scroll-mt-16"
+              className="scroll-mt-4"
             >
               <FormSection
                 title={t("gameConfig.nav.advanced")}
@@ -690,7 +693,7 @@ export default function GameConfig() {
           )}
 
           {newPlayer && (
-            <section id="section-startup" data-section className="scroll-mt-16">
+            <section id="section-startup" data-section className="scroll-mt-4">
               <FormSection
                 title={t("gameConfig.nav.startup")}
                 icon={Bug}
@@ -700,6 +703,7 @@ export default function GameConfig() {
               </FormSection>
             </section>
           )}
+          </div>
         </div>
       </div>
     </div>

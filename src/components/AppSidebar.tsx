@@ -221,7 +221,7 @@ export default function AppSidebar({
   return (
     <aside
       className={cn(
-        "relative z-10 flex shrink-0 flex-col border-r bg-sidebar/85 backdrop-blur-sm transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        "relative z-10 flex shrink-0 flex-col border-r bg-sidebar/95 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         collapsed ? "w-14" : "w-52"
       )}
     >

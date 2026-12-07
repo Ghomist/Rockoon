@@ -422,7 +422,7 @@ export default function GameLogs() {
       />
 
       {/* Source Tabs + Filter Bar */}
-      <div className="flex shrink-0 flex-col gap-2.5 border-b bg-background/70 px-5 py-2.5 backdrop-blur-sm">
+      <div className="flex shrink-0 flex-col gap-2.5 border-b bg-background/92 px-5 py-2.5">
         {/* Log source selector */}
         <div className="flex flex-wrap items-center gap-1.5">
           {sources.map(src => {
@@ -561,7 +561,7 @@ export default function GameLogs() {
 
       {/* Main Log Content Area */}
       <div className="flex min-h-0 flex-1 flex-col p-4">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card/90 shadow-xs backdrop-blur-xs">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card/95 shadow-xs">
           {logData?.truncated && (
             <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-amber-500/10 px-3.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
               <span>

@@ -74,7 +74,7 @@ export function IsometricBackground() {
 
   return (
     <svg
-      className="absolute inset-0 size-full stroke-primary/[0.055] [mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black,transparent)] dark:stroke-primary/[0.06]"
+      className="absolute inset-0 size-full stroke-primary/[0.055] will-change-transform [mask-image:radial-gradient(ellipse_75%_70%_at_50%_45%,black,transparent)] [transform:translateZ(0)] dark:stroke-primary/[0.06]"
       strokeWidth={1}
     >
       <defs>

@@ -21,18 +21,25 @@ export default function SettingsNav({ items, activeId, onSelect }: Props) {
     <nav className="flex flex-col gap-0.5 p-2">
       {items.map(item => {
         const Icon = item.icon;
+        const active = activeId === item.id;
         return (
           <Button
             key={item.id}
             variant="ghost"
             size="sm"
             className={cn(
-              "relative h-8 justify-start gap-2 font-normal text-muted-foreground hover:text-foreground",
-              activeId === item.id &&
-                "bg-accent font-medium text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary [&_svg]:text-primary"
+              "relative h-8 justify-start gap-2 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground",
+              active && "bg-accent text-accent-foreground [&_svg]:text-primary"
             )}
             onClick={() => onSelect(item.id)}
           >
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-primary transition-opacity duration-150 will-change-[opacity]",
+                active ? "opacity-100" : "opacity-0"
+              )}
+            />
             {Icon && <Icon className="size-4 shrink-0" />}
             <span className="truncate">{item.label}</span>
             {item.badge && (
