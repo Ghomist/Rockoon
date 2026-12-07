@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type ComponentType
 } from "react";
+import { t } from "@/i18n";
 import { dialog } from "@/utils/ui/feedback";
 import { getKeyName } from "./key";
 import VirtualKeyboard from "./VirtualKeyboard";
@@ -137,7 +138,7 @@ const openKeyChanger = (label: string, f: Field<number>) => {
         // value is captured fresh from f.get() at each render, so the keyboard stays in sync.
         return (
           <VirtualKeyboard
-            t={k => k}
+            t={t}
             value={f.get()}
             onChange={v => {
               f.set(v);

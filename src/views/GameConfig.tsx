@@ -159,7 +159,7 @@ export default function GameConfig() {
       className: "sm:max-w-3xl",
       content: () => (
         <VirtualKeyboard
-          t={k => k}
+          t={t}
           value={f.get()}
           onChange={v => {
             f.set(v);
