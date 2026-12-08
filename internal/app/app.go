@@ -16,7 +16,7 @@ import (
 
 // AppVersionString can be overridden at build time via:
 // -ldflags "-X rockoon/internal/app.AppVersionString=..."
-var AppVersionString = "3.0.0"
+var AppVersionString = "3.0.1"
 
 type App struct {
 	ctx           context.Context
@@ -65,13 +65,6 @@ func (a *App) Startup(ctx context.Context) {
 	_ = win32.RegisterDeepLinkScheme("rockoon")
 	// Clean up <exe>.old from previous portable update
 	go a.CleanupOldExe()
-
-	// Forward file drops to the frontend
-	wailsRuntime.OnFileDrop(ctx, func(_ int, _ int, paths []string) {
-		if len(paths) > 0 {
-			wailsRuntime.EventsEmit(ctx, "file-drop", paths)
-		}
-	})
 }
 
 func (a *App) OnSecondInstanceLaunch(args []string) {

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -25,8 +26,17 @@ const cfUnicodeText = 13
 // ReadClipboardMap reads UTF-16 text from clipboard, checks first 16 hex chars of SHA-256 against hash,
 // and clears the clipboard on match.
 func ReadClipboardMap(wantHash string) *string {
-	r, _, _ := procOpenClipboard.Call(0)
-	if r == 0 {
+	hwnd := FindOwnMainWindow(0)
+	opened := false
+	for i := 0; i < 10; i++ {
+		r, _, _ := procOpenClipboard.Call(hwnd)
+		if r != 0 {
+			opened = true
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !opened {
 		return nil
 	}
 	defer procCloseClipboard.Call()

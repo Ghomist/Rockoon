@@ -128,6 +128,16 @@ func (a *App) ListDirs(path string) ([]string, error) {
 }
 
 func (a *App) Copy(from, to string) error {
+	srcInfo, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	if srcInfo.IsDir() {
+		return fmt.Errorf("cannot copy directory as file: %s", from)
+	}
+	if dstInfo, err := os.Stat(to); err == nil && os.SameFile(srcInfo, dstInfo) {
+		return nil
+	}
 	src, err := os.Open(from)
 	if err != nil {
 		return err

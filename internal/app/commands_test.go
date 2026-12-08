@@ -234,3 +234,26 @@ func TestAssetHandlerServesBmpWithCacheBuster(t *testing.T) {
 		}
 	}
 }
+
+func TestCopySameFileAndDirectoryGuard(t *testing.T) {
+	a := NewApp(nil)
+	dir := t.TempDir()
+	p := filepath.Join(dir, "sample.nmo")
+	want := []byte("Nemo Fi sample payload")
+	if err := os.WriteFile(p, want, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Copy(p, p); err != nil {
+		t.Fatalf("Copy same file failed: %v", err)
+	}
+	got, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("Copy same file corrupted content: got %q, want %q", got, want)
+	}
+	if err := a.Copy(dir, filepath.Join(dir, "out.nmo")); err == nil {
+		t.Fatalf("expected error when copying directory")
+	}
+}

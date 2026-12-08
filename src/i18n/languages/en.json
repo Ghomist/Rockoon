@@ -452,6 +452,13 @@
       "partial": "Bundle \"{name}\": {ok} installed, {failed} failed — retry them from Downloads"
     }
   },
+  "dropImport": {
+    "unsupported": "Unsupported file type (supports .nmo/.cmo maps, .bmod/.bmodp mods, .bmp/.tga/.avi textures & skyboxes, .wav sounds, and .brp/.zip packages)",
+    "item": "{count} {category} → {target}",
+    "success": "Imported: {summary}",
+    "failed": "Failed to import: {files}",
+    "skipped": "Skipped unsupported files: {files}"
+  },
   "header": {
     "pleaseLogin": "Please log in"
   },

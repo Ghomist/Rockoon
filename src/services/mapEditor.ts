@@ -171,10 +171,35 @@ function confirmOverwrite(name: string): Promise<boolean> {
 type SaveMessage = {
   id: number;
   file: string;
-  data: Uint8Array;
-  textures?: { name: string; data: Uint8Array }[];
+  data: unknown;
+  textures?: { name: string; data: unknown }[];
   play?: boolean;
 };
+
+type SaveFileMessage = {
+  id: number;
+  file: string;
+  data: unknown;
+};
+
+const SAVE_FILE_EXT_RE = /\.(nmo|cmo|bvm|glb|zip)$/i;
+
+function toUint8Array(v: unknown): Uint8Array | null {
+  if (v instanceof Uint8Array) return v;
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v))
+    return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  return null;
+}
+
+/** 单文件名（不含路径分隔符或 Windows 非法字符），允许 .nmo / .cmo / .bvm / .glb / .zip */
+function normalizeSavedFileName(raw: string): string | null {
+  const name = raw.trim();
+  if (!name || name.startsWith(".") || name.includes("..")) return null;
+  if (/[\\/:*?"<>|]/.test(name)) return null;
+  if (!SAVE_FILE_EXT_RE.test(name)) return null;
+  return name;
+}
 
 /** 写地图（和贴图），play 就接着启动。返回给 BVM 的结果 */
 async function save(
@@ -183,8 +208,9 @@ async function save(
   const instance = useAppStore.getState().selectedInstanceData;
   if (!instance) return { ok: false, message: t("mapEditor.noInstance") };
   // 只认一个文件名（不带目录），放在 Maps 根上
-  const map = normalizeMapPath(msg.file);
-  if (!map || map.includes("/") || !(msg.data instanceof Uint8Array))
+  const map = typeof msg.file === "string" ? normalizeMapPath(msg.file) : null;
+  const data = toUint8Array(msg.data);
+  if (!map || map.includes("/") || !data)
     return { ok: false, message: t("mapEditor.badFile", { name: msg.file }) };
   const root = instance.path.replace(/[\\/]+$/, "");
   const abs = `${root}/ModLoader/Maps/${map}`;
@@ -196,17 +222,49 @@ async function save(
         message: t("mapEditor.notOverwritten", { name: map })
       };
   }
-  await backend.writeFile(abs, msg.data);
+  await backend.writeFile(abs, data);
   savedThisSession.add(key);
   for (const tex of msg.textures ?? []) {
     if (!/^[^\\/:*?"<>|]+$/.test(tex.name) || tex.name.startsWith("."))
       continue;
+    const texData = toUint8Array(tex.data);
+    if (!texData) continue;
     const texPath = `${root}/Textures/${tex.name}`;
     if (await backend.exists(texPath)) continue;
-    await backend.writeFile(texPath, tex.data);
+    await backend.writeFile(texPath, texData);
   }
+  useAppStore.getState().triggerRefresh();
   if (msg.play && !(await playMap(map)))
     return { ok: false, message: t("mapEditor.saved", { name: map }) };
+  return { ok: true };
+}
+
+/** 内嵌 BVM 拦截「保存为文件 / 导出模型」：直接写进当前游戏的 ModLoader/Maps，不走 WebView 浏览器下载 */
+async function saveFile(
+  msg: SaveFileMessage
+): Promise<{ ok: boolean; message?: string }> {
+  const instance = useAppStore.getState().selectedInstanceData;
+  if (!instance) return { ok: false, message: t("mapEditor.noInstance") };
+  const file =
+    typeof msg.file === "string" ? normalizeSavedFileName(msg.file) : null;
+  const data = toUint8Array(msg.data);
+  if (!file || !data)
+    return { ok: false, message: t("mapEditor.badFile", { name: msg.file }) };
+  const root = instance.path.replace(/[\\/]+$/, "");
+  const abs = `${root}/ModLoader/Maps/${file}`;
+  const key = abs.toLowerCase();
+  if (!savedThisSession.has(key) && (await backend.exists(abs))) {
+    if (!(await confirmOverwrite(file)))
+      return {
+        ok: false,
+        message: t("mapEditor.notOverwritten", { name: file })
+      };
+  }
+  await backend.writeFile(abs, data);
+  savedThisSession.add(key);
+  if (/\.(nmo|cmo)$/i.test(file)) {
+    useAppStore.getState().triggerRefresh();
+  }
   return { ok: true };
 }
 
@@ -225,6 +283,14 @@ export function listenMapEditor(): () => void {
     } else if (m.type === "save" && typeof m.id === "number") {
       const id = m.id;
       save(m as SaveMessage)
+        .catch(err => ({
+          ok: false,
+          message: err instanceof Error ? err.message : String(err)
+        }))
+        .then(r => post({ type: "saved", id, ...r }));
+    } else if (m.type === "save-file" && typeof m.id === "number") {
+      const id = m.id;
+      saveFile(m as SaveFileMessage)
         .catch(err => ({
           ok: false,
           message: err instanceof Error ? err.message : String(err)

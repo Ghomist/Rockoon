@@ -452,6 +452,13 @@
       "partial": "合集「{name}」装好 {ok} 张，{failed} 张失败；可以在「下载任务」里重试"
     }
   },
+  "dropImport": {
+    "unsupported": "不支持的文件类型（支持 .nmo/.cmo 地图、.bmod/.bmodp 模组、.bmp/.tga/.avi 材质与天空盒、.wav 音效以及 .brp/.zip 资源包）",
+    "item": "{count} 个{category} → {target}",
+    "success": "已导入：{summary}",
+    "failed": "以下文件导入失败：{files}",
+    "skipped": "已跳过不支持的文件：{files}"
+  },
   "header": {
     "pleaseLogin": "请登录"
   },

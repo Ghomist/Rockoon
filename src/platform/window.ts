@@ -7,7 +7,7 @@ import {
   WindowToggleMaximize,
   WindowUnminimize
 } from "@/wailsjs/go/app/App";
-import { EventsOn } from "@/wailsjs/runtime/runtime";
+import { EventsOn, OnFileDrop, OnFileDropOff } from "@/wailsjs/runtime/runtime";
 
 export type AppWindowHandle = {
   isMaximized: () => Promise<boolean>;
@@ -42,11 +42,14 @@ export async function centerWindow(): Promise<void> {
 }
 
 export function onFileDrop(cb: (paths: string[]) => void): () => void {
-  return EventsOn("file-drop", (paths: string[]) => {
+  OnFileDrop((_x, _y, paths) => {
     if (Array.isArray(paths) && paths.length > 0) {
       cb(paths);
     }
-  });
+  }, false);
+  return () => {
+    OnFileDropOff();
+  };
 }
 
 export async function getCurrentDeepLinks(): Promise<string[] | null> {

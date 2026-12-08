@@ -12,7 +12,8 @@ import { startBundleImport } from "@/services/bundleImport";
 import { buildImportQueue, packageIdFromUrl } from "@/services/deepLinkImport";
 import { playFromDeepLink } from "@/services/deepLinkPlay";
 import { MAP_EDITOR_ROUTE, openBvmLink } from "@/services/mapEditor";
-import { importFromFile, importFromUrl } from "@/services/brp";
+import { importDroppedFiles } from "@/services/dropImport";
+import { importFromUrl } from "@/services/brp";
 import { installedCopiesOf, resourceKey } from "@/services/resourceUpdates";
 import { askSkyTarget } from "@/services/sky";
 import { useAppStore } from "@/stores/app";
@@ -159,11 +160,8 @@ export function useIncomingLinks() {
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
 
-  // BRP drag-drop + rockoon:// deep-links.
+  // File drag-drop + rockoon:// deep-links.
   useEffect(() => {
-    let unlistenDragDrop: (() => void) | undefined;
-    let unlistenDeepLink: (() => void) | undefined;
-
     const handleUrl = async (raw: string) => {
       try {
         const parsed = new URL(raw);
@@ -208,27 +206,17 @@ export function useIncomingLinks() {
       }
     };
 
-    (async () => {
-      unlistenDragDrop = onFileDrop(paths => {
-        const brpFiles = paths.filter(
-          p =>
-            p.toLowerCase().endsWith(".brp") ||
-            p.toLowerCase().endsWith(".zip")
-        );
-        // 拖进来的东西一个都导不了时说一声，不然看起来像没反应
-        if (brpFiles.length === 0)
-          message.warning(t("brp.error.invalidFile"));
-        brpFiles.forEach(p => importFromFile(p));
-      });
-
-      unlistenDeepLink = onOpenUrl(urls => urls.forEach(handleUrl));
-      const startup = await getCurrentDeepLinks();
+    const unlistenDragDrop = onFileDrop(paths => {
+      void importDroppedFiles(paths);
+    });
+    const unlistenDeepLink = onOpenUrl(urls => urls.forEach(handleUrl));
+    void getCurrentDeepLinks().then(startup => {
       if (startup) startup.forEach(handleUrl);
-    })();
+    });
 
     return () => {
-      unlistenDragDrop?.();
-      unlistenDeepLink?.();
+      unlistenDragDrop();
+      unlistenDeepLink();
     };
   }, [startDeepLinkImport]);
 }
