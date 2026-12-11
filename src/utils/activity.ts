@@ -2,10 +2,10 @@ import { create } from "zustand";
 
 /**
  * 主窗口在不在前台。失焦、最小化、启动游戏后藏起来都算「不在」：
- * 这时候启动器没人看，背景动效、CSS 动画一律停掉，几乎不占 CPU / GPU。
+ * 这时候启动器没人看，背景动效、循环播放的 CSS 动画一律停掉，几乎不占 CPU / GPU。
  *
  * - `useWindowActive()` 给 JS 驱动的动效（canvas 粒子、定时器）用，不在前台就卸掉；
- * - `<html data-idle>` 给 CSS 用：styles.css 里把所有 animation 暂停。
+ * - `<html data-idle>` 给 CSS 用：styles.css 里把循环动画暂停（进场动画照常播完）。
  */
 export const useWindowActiveStore = create<{ active: boolean }>(() => ({
   active: true

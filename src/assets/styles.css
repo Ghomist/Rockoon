@@ -54,21 +54,23 @@
   --sidebar-ring: var(--ring);
 }
 
+/* 暗色底是带色相的深灰，不用接近纯黑的底：黑底配亮字对比过强，久看刺眼。
+   层次靠明度递进：底色 < 侧栏 < 卡片 < 浮层 < 悬停。 */
 .dark {
-  --background: oklch(0.155 calc(0.008 * var(--nc)) var(--h));
-  --foreground: oklch(0.96 0.005 var(--h));
-  --card: oklch(0.195 calc(0.01 * var(--nc)) var(--h));
-  --card-foreground: oklch(0.96 0.005 var(--h));
-  --popover: oklch(0.205 calc(0.01 * var(--nc)) var(--h));
-  --popover-foreground: oklch(0.96 0.005 var(--h));
+  --background: oklch(0.21 calc(0.008 * var(--nc)) var(--h));
+  --foreground: oklch(0.93 0.005 var(--h));
+  --card: oklch(0.245 calc(0.01 * var(--nc)) var(--h));
+  --card-foreground: oklch(0.93 0.005 var(--h));
+  --popover: oklch(0.26 calc(0.01 * var(--nc)) var(--h));
+  --popover-foreground: oklch(0.93 0.005 var(--h));
   --primary: oklch(0.7 calc(var(--c) * 0.8) var(--h));
   --primary-foreground: oklch(0.17 0.03 var(--h));
-  --secondary: oklch(0.26 calc(0.012 * var(--nc)) var(--h));
-  --secondary-foreground: oklch(0.96 0.005 var(--h));
-  --muted: oklch(0.25 calc(0.01 * var(--nc)) var(--h));
-  --muted-foreground: oklch(0.7 calc(0.015 * var(--nc)) var(--h));
-  --accent: oklch(0.27 calc(var(--c) * 0.13) var(--h));
-  --accent-foreground: oklch(0.97 0.005 var(--h));
+  --secondary: oklch(0.3 calc(0.012 * var(--nc)) var(--h));
+  --secondary-foreground: oklch(0.93 0.005 var(--h));
+  --muted: oklch(0.29 calc(0.01 * var(--nc)) var(--h));
+  --muted-foreground: oklch(0.72 calc(0.015 * var(--nc)) var(--h));
+  --accent: oklch(0.31 calc(var(--c) * 0.13) var(--h));
+  --accent-foreground: oklch(0.95 0.005 var(--h));
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.72 0.15 155);
@@ -81,10 +83,10 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.175 calc(0.009 * var(--nc)) var(--h));
+  --sidebar: oklch(0.225 calc(0.009 * var(--nc)) var(--h));
   --sidebar-foreground: oklch(0.85 calc(0.01 * var(--nc)) var(--h));
-  --sidebar-accent: oklch(0.255 calc(var(--c) * 0.1) var(--h));
-  --sidebar-accent-foreground: oklch(0.97 0.005 var(--h));
+  --sidebar-accent: oklch(0.3 calc(var(--c) * 0.1) var(--h));
+  --sidebar-accent-foreground: oklch(0.95 0.005 var(--h));
   --sidebar-border: oklch(1 0 0 / 8%);
 }
 
@@ -368,10 +370,16 @@
 .bg-float {
   animation: bg-float 50s linear infinite;
 }
-/* 窗口不在前台（失焦 / 最小化 / 启动游戏后藏起来）：所有 CSS 动画原地暂停，见 utils/activity.ts */
-:root[data-idle] *,
-:root[data-idle] *::before,
-:root[data-idle] *::after {
+/* 窗口不在前台（失焦 / 最小化 / 启动游戏后藏起来）：循环播放的动画原地暂停，见 utils/activity.ts。
+   只停循环动画：进场 / 弹窗动画停在第一帧就是透明的，窗口没焦点时内容会一直空白 */
+:root[data-idle] .bg-drift-a,
+:root[data-idle] .bg-drift-b,
+:root[data-idle] .bg-drift-c,
+:root[data-idle] .bg-float,
+:root[data-idle] .animate-meteor,
+:root[data-idle] .animate-ping,
+:root[data-idle] .animate-pulse,
+:root[data-idle] .animate-spin {
   animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {

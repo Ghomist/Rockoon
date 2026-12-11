@@ -55,7 +55,7 @@ func main() {
 		MinHeight:        600,
 		Frameless:        runtime.GOOS == "windows",
 		WindowStartState: options.Normal,
-		BackgroundColour: &options.RGBA{R: 18, G: 18, B: 20, A: 255},
+		BackgroundColour: &options.RGBA{R: 22, G: 24, B: 29, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets:  distAssets,
 			Handler: a.AssetHandler(),
