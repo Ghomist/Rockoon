@@ -16,7 +16,7 @@ import (
 
 // AppVersionString can be overridden at build time via:
 // -ldflags "-X rockoon/internal/app.AppVersionString=..."
-var AppVersionString = "3.0.1"
+var AppVersionString = "3.0.2"
 
 type App struct {
 	ctx           context.Context
