@@ -19,6 +19,7 @@ import {
   ScrollText,
   Settings,
   SlidersHorizontal,
+  Store,
   Trophy,
   Wrench,
   type LucideIcon
@@ -51,6 +52,7 @@ const ICONS: Record<string, LucideIcon> = {
   "scroll-text": ScrollText,
   settings: Settings,
   "sliders-horizontal": SlidersHorizontal,
+  store: Store,
   trophy: Trophy,
   wrench: Wrench
 };

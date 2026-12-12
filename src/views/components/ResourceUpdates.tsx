@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { CircleArrowUp, ExternalLink, LoaderCircle } from "lucide-react";
+import { CircleArrowUp, LoaderCircle, Store } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
-import backend from "@/backend";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -15,8 +15,8 @@ import {
   updateResources,
   useResourceUpdatesStore
 } from "@/services/resourceUpdates";
-import { hubUrl } from "@/services/hub";
 import { useAppStore } from "@/stores/app";
+import { useHubStore } from "@/stores/hub";
 import { dialog } from "@/utils/ui/feedback";
 import { RowAction } from "./ResourceRow";
 
@@ -90,19 +90,19 @@ export function RowUpdateButton({ path }: { path: string }) {
   );
 }
 
-/** 能反查到下载站资源时，给一个跳到资源详情页的入口；查不到的文件不显示 */
+/** 能反查到资源站上的资源时，给一个在内置资源站里打开的入口；查不到的文件不显示 */
 export function RowHubLink({ path }: { path: string }) {
   const t = useT();
+  const navigate = useNavigate();
   const hub = useHubMatch(path);
   if (!hub) return null;
   const onOpen = () => {
-    void backend
-      .open(hubUrl(`/resource/${hub.package.id}`))
-      .catch(error => console.warn("Open resource page failed:", error));
+    useHubStore.getState().open({ type: "package", id: hub.package.id });
+    navigate("/hub");
   };
   return (
     <RowAction label={t("resources.update.openSite")} onClick={onOpen}>
-      <ExternalLink />
+      <Store />
     </RowAction>
   );
 }

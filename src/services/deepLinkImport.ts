@@ -63,7 +63,14 @@ export async function buildImportQueue(mainUrl: string): Promise<ImportTask[]> {
     return [{ url: rebaseHubUrl(mainUrl), name: "", isDependency: false }];
   }
 
+  // 地址可能指定了历史版本（/packages/{id}/versions/{n}/download），主资源要装那一版
+  const version = /\/versions\/(\d+)\/download/.exec(mainUrl)?.[1];
   const tasks = await buildQueueForPackages([mainId]);
+  if (version) {
+    const main = tasks.find(task => !task.isDependency);
+    if (main)
+      main.url = hubUrl(`/packages/${mainId}/versions/${version}/download`);
+  }
   return tasks.length
     ? tasks
     : [{ url: rebaseHubUrl(mainUrl), name: "", isDependency: false }];

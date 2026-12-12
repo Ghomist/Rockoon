@@ -78,6 +78,20 @@ BMLPlus plugin (`RockoonIO.bmodp`) built via CMake + `build.ps1`. Sources in `sr
 - UI is **shadcn (React, "new-york" style)** on Tailwind v4 (`components.json`, CSS variables in `src/assets/styles.css`, `cn()` in `@/lib/utils`) — add primitives via the shadcn CLI, do not hand-roll them. Icons are `lucide-react`. Toasts via `sonner`. Dialogs/messages via `@/utils/ui/feedback` + `@/utils/ui/dialog-store` and `GlobalDialogHost.tsx`. **Do not add another UI library** — extend the existing shadcn set.
 - Rust: `?` propagation, `thiserror` for errors, `log` crate macros (`info!`, etc.).
 
+## 内置资源站页面（`/hub`）
+
+用资源站的接口做的原生页面，**不嵌资源站网页**。只做匿名只读浏览 + 安装；上传、发评论、审核要论坛登录，仍在网页上。
+
+- `services/hubApi.ts`（只读接口、缩略图地址）→ `stores/hub.ts`（筛选、列表、详情栈、安装中）→ `views/Hub.tsx` + `views/components/hub/`。
+  类型在 `types/hub.d.ts`，字段保持后端的 snake_case；日期是东八区的 `YYYY-MM-DD`，按字面显示。
+- 状态放 store 是因为切页会重挂载。详情不占路由，是 `stack`（依赖、合集里的地图可以一层层点进去）；
+  别的页面要打开某个资源：`useHubStore.getState().open({ type: "package", id })` 再 `navigate("/hub")`。
+- **安装与 `rockoon://import` 深链是同一个函数**：`services/hubInstall.ts` 的 `installFromHubUrl`；合集走 `startBundleImport`。
+  地址里带 `/versions/{n}/download` 时装那个历史版本。
+- 两类资源不能当 BRP 装：`tool`（原始文件，交给浏览器下载）、`source_key` 非空（上游补丁，跳补丁页；`bbp-*` 跳制图工具页）。
+- 「已安装 / 有新版」来自下面的 hash 反查，所以只有地图和模组有。
+- 描述与评论是用户写的 Markdown：不要加 `rehype-raw`；链接最终走 ShellExecute，`HubMarkdown.tsx` 只放行 http / https。
+
 ## 地图 / mod 更新检查
 
 `src/services/resourceUpdates.ts`：Rust `hash_instance_resources`（`commands/resources.rs`，Maps 递归、Mods 只看根目录，含 `.disable`，按路径+大小+修改时间缓存）算出文件本身的 sha256，再 `POST /packages/by-hash` 反查（规则在下载站 `AGENTS.md`）。结果放 `useResourceUpdatesStore`，键是 `resourceKey(路径)`。

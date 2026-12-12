@@ -223,7 +223,11 @@ export default function ResourcesPageBase({ type }: Props) {
               ? t("resources.search.empty", { query: query.trim() })
               : t("resources.empty." + type)
           }
-          action={!query.trim() && <EmptyResourceActions onImport={onImport} />}
+          action={
+            !query.trim() && (
+              <EmptyResourceActions onImport={onImport} category={type} />
+            )
+          }
         />
       )}
 

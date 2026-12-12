@@ -374,7 +374,11 @@ export default function ResourcesMaps() {
               ? t("resources.search.empty", { query: query.trim() })
               : t("resources.empty.map")
           }
-          action={!query.trim() && <EmptyResourceActions onImport={onImport} />}
+          action={
+            !query.trim() && (
+              <EmptyResourceActions onImport={onImport} category="map" />
+            )
+          }
         />
       )}
 

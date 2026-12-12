@@ -20,6 +20,7 @@ const Start = page(() => import("@/views/Start"));
 const GameConfig = page(() => import("@/views/GameConfig"));
 const GameData = page(() => import("@/views/GameData"));
 const GameLogs = page(() => import("@/views/GameLogs"));
+const Hub = page(() => import("@/views/Hub"));
 const ResourcesMaps = page(() => import("@/views/ResourcesMaps"));
 const ResourcesMods = page(() => import("@/views/ResourcesMods"));
 const ResourcesSkys = page(() => import("@/views/ResourcesSkys"));
@@ -110,8 +111,15 @@ export const getMenuItems = (): SidebarItem[] => [
     view: GameConfig
   },
   { label: t("menu.data"), route: "/data", icon: "trophy", view: GameData },
-  { label: t("menu.logs"), route: "/logs", icon: "scroll-text", view: GameLogs },
+  {
+    label: t("menu.logs"),
+    route: "/logs",
+    icon: "scroll-text",
+    view: GameLogs
+  },
   { section: t("menu.section.resources") },
+  // 用资源站接口做的内置页面，不是嵌网页
+  { label: t("menu.hub"), route: "/hub", icon: "store", view: Hub },
   {
     label: t("menu.maps"),
     route: "/maps",

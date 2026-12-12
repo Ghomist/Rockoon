@@ -105,6 +105,16 @@ export async function hubFetch(
   return res;
 }
 
+/** 是不是下载站的地址（认识的任一域名） */
+const isHubUrl = (url: URL) =>
+  [...knownOrigins].some(origin => new URL(origin).host === url.host);
+
+/** 下载站资源详情页的地址 → 资源 id；不是就返回 null */
+export function hubResourceId(url: URL): number | null {
+  const match = isHubUrl(url) && /^\/resource\/(\d+)\/?$/.exec(url.pathname);
+  return match ? Number(match[1]) : null;
+}
+
 /**
  * 把下载站 URL 换到当前选的域名（路径不变）。
  * 深链里带的可能是另一个域名，交给下载器前先换掉。不是下载站的地址原样返回。
@@ -112,10 +122,7 @@ export async function hubFetch(
 export function rebaseHubUrl(url: string): string {
   try {
     const parsed = new URL(url);
-    const isHub = [...knownOrigins].some(
-      origin => new URL(origin).host === parsed.host
-    );
-    if (!isHub) return url;
+    if (!isHubUrl(parsed)) return url;
     return `${hubOrigin()}${parsed.pathname}${parsed.search}`;
   } catch {
     return url;

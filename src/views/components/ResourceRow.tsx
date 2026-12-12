@@ -5,10 +5,10 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip";
-import { ExternalLink, Import } from "lucide-react";
-import { open as openUrl } from "@/platform/shell";
+import { Import, Store } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { t } from "@/i18n";
-import { hubUrl } from "@/services/hub";
+import { useHubStore } from "@/stores/hub";
 import { cn } from "@/lib/utils";
 
 interface RowProps {
@@ -158,21 +158,29 @@ export function EmptyState({
   );
 }
 
-/** 资源列表为空时的两个出路：导入本地文件 / 去下载站找 */
-export function EmptyResourceActions({ onImport }: { onImport: () => void }) {
+/** 资源列表为空时的两个出路：导入本地文件 / 去资源站找 */
+export function EmptyResourceActions({
+  onImport,
+  category
+}: {
+  onImport: () => void;
+  category: HubCategory;
+}) {
+  const navigate = useNavigate();
+  const onBrowse = () => {
+    useHubStore.setState({ stack: [], query: "" });
+    useHubStore.getState().setFilter({ tab: category });
+    navigate("/hub");
+  };
   return (
     <>
       <Button size="sm" onClick={onImport}>
         <Import />
         {t("resources.import.button")}
       </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => void openUrl(hubUrl("/"))}
-      >
-        <ExternalLink />
-        {t("menu.downloadSite")}
+      <Button size="sm" variant="outline" onClick={onBrowse}>
+        <Store />
+        {t("menu.hub")}
       </Button>
     </>
   );
