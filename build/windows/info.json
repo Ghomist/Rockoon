@@ -1,10 +1,10 @@
 {
   "fixed": {
-    "file_version": "3.0.2.0"
+    "file_version": "3.1.0.0"
   },
   "info": {
     "0000": {
-      "ProductVersion": "3.0.2",
+      "ProductVersion": "3.1.0",
       "CompanyName": "Ghomist",
       "FileDescription": "Rockoon - Ballance Manager",
       "LegalCopyright": "Copyright (c) Ghomist",
