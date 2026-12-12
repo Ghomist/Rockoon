@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"rockoon/internal/fsutil"
 	"strings"
 
 	_ "golang.org/x/image/bmp"
@@ -170,6 +171,12 @@ func (a *App) Delete(path string) error {
 	return os.Remove(path)
 }
 
+// Trash moves a file or folder to the Recycle Bin (Trash on macOS) so a
+// deletion in the launcher can be undone.
+func (a *App) Trash(path string) error {
+	return platformTrash(path)
+}
+
 func (a *App) RemoveDir(path string) error {
 	return os.RemoveAll(path)
 }
@@ -193,7 +200,7 @@ func (a *App) Enable(path, fileName string) error {
 	if err != nil {
 		return err
 	}
-	newName := strings.ReplaceAll(fileName, ".disable", "")
+	newName := strings.TrimSuffix(fileName, ".disable")
 	return os.Rename(filepath.Join(absDir, fileName), filepath.Join(absDir, newName))
 }
 
@@ -288,41 +295,8 @@ func (a *App) ReadTextFile(path string) (string, error) {
 	return string(data), nil
 }
 
-// writeFileAtomic writes data to a sibling temp file, fsyncs it, and renames it
-// into place so a crash or power loss cannot leave a half-written config file.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".rockoon-tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	_ = os.Chmod(tmpPath, perm)
-	if err := os.Rename(tmpPath, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
+	return fsutil.WriteFileAtomic(path, data, perm)
 }
 
 func (a *App) WriteTextFile(path, content string) error {

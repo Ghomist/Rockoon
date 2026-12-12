@@ -106,6 +106,9 @@ type PreferenceStore = {
   /** 制图工具用的 Blender（用户手选的；没选就用自动找到的第一个） */
   blenderPath?: string;
 
+  /** 启动器更新弹窗里勾了「跳过此版本」的版本号：启动时的自动检查不再提示它 */
+  skippedUpdateVersion?: string;
+
   /** 下载代理模式（系统 / 自定义 / 直连） */
   downloadProxyMode: DownloadProxyMode;
 

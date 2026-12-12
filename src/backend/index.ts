@@ -148,18 +148,20 @@ const fs = {
   list: (dir: string, exts: string[]) =>
     WailsApp.List(dir, exts) as unknown as Promise<ManagedFile[]>,
   hashInstanceResources: (instancePath: string) =>
-    WailsApp.HashInstanceResources(
-      instancePath
-    ) as unknown as Promise<ResourceFile[]>,
+    WailsApp.HashInstanceResources(instancePath) as unknown as Promise<
+      ResourceFile[]
+    >,
   listDirs: (dir: string) => WailsApp.ListDirs(dir),
   copy: (from: string, to: string) =>
     WailsApp.Copy(from, to) as unknown as Promise<undefined>,
   rename: (from: string, to: string) =>
     WailsApp.Rename(from, to) as unknown as Promise<undefined>,
-  mkdir: (dir: string) =>
-    WailsApp.Mkdir(dir) as unknown as Promise<undefined>,
+  mkdir: (dir: string) => WailsApp.Mkdir(dir) as unknown as Promise<undefined>,
   delete: (file: string) =>
     WailsApp.Delete(file) as unknown as Promise<undefined>,
+  /** 移到回收站（macOS 废纸篓），用户还能找回 */
+  trash: (path: string) =>
+    WailsApp.Trash(path) as unknown as Promise<undefined>,
   remove_dir: (dir: string) =>
     WailsApp.RemoveDir(dir) as unknown as Promise<undefined>,
   disable: (dir: string, fileName: string) =>
@@ -257,7 +259,10 @@ const blender = {
   probe: (exe: string) =>
     WailsApp.BlenderProbe(exe) as unknown as Promise<BlenderProbe>,
   configureBbp: (exe: string, textures: string) =>
-    WailsApp.BlenderConfigureBbp(exe, textures) as unknown as Promise<undefined>,
+    WailsApp.BlenderConfigureBbp(
+      exe,
+      textures
+    ) as unknown as Promise<undefined>,
   openMap: (exe: string, map: string, textures: string) =>
     WailsApp.BlenderOpenMap(
       exe,
@@ -270,10 +275,9 @@ const blender = {
 
 const vanilla = {
   verify: (instancePath: string, groups: VanillaGroup[] = []) =>
-    WailsApp.VerifyVanilla(
-      instancePath,
-      groups
-    ) as unknown as Promise<VanillaFileState[]>
+    WailsApp.VerifyVanilla(instancePath, groups) as unknown as Promise<
+      VanillaFileState[]
+    >
 };
 
 export interface GameLogSource {

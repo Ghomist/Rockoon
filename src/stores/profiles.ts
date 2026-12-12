@@ -3,6 +3,7 @@ import backend from "@/backend";
 import { useAppStore } from "./app";
 import { usePrefStore } from "./pref";
 import { join } from "@/platform/path";
+import { blockedWhileRunning, flushOptionsSave } from "./options";
 
 const PROFILE_DIR = ".rockoon";
 const PROFILE_FILE = "profiles.json";
@@ -32,9 +33,10 @@ interface ProfilesState {
   load: () => Promise<void>;
   save: () => Promise<void>;
   ensureDefaultProfile: () => Promise<void>;
-  switchProfile: (id: string) => Promise<void>;
+  /** 切换配置；游戏运行中会被拒绝，返回 false */
+  switchProfile: (id: string) => Promise<boolean>;
   createProfile: (name: string) => Promise<Profile>;
-  deleteProfile: (id: string) => Promise<void>;
+  deleteProfile: (id: string) => Promise<boolean>;
   renameProfile: (id: string, name: string) => Promise<void>;
   captureCurrentState: () => Promise<{
     disabledFiles: string[];
@@ -51,6 +53,10 @@ interface ProfilesState {
     instancePath: string
   ) => Promise<Record<string, ModConfig>>;
   applyState: (profile: Profile) => Promise<void>;
+  /** 把当前磁盘状态存回当前配置（切换 / 新建之前调用，免得丢掉最近的改动） */
+  snapshotCurrentProfile: () => Promise<void>;
+  /** 应用完配置后：选项落盘、重新读实例、通知各页面刷新 */
+  reloadAfterApply: () => Promise<void>;
   toggleFile: (logical: string, enable: boolean) => Promise<void>;
 }
 
@@ -71,11 +77,29 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
     const file = await profilesFilePath(instancePath);
     let parsed: ProfileIndex | undefined;
     if (await backend.exists(file)) {
+      let text: string;
       try {
-        const text = await backend.readTextFile(file);
+        text = await backend.readTextFile(file);
+      } catch (e) {
+        // 读不了（被占用等）不等于没有：别拿默认配置去覆盖它，这次先不加载
+        console.warn("Cannot read profiles.json, leaving it untouched:", e);
+        set({ index: { ...emptyIndex, profiles: [] } });
+        return;
+      }
+      try {
         parsed = JSON.parse(text) as ProfileIndex;
-      } catch {
-        parsed = undefined; // corrupt: treat as missing
+      } catch (e) {
+        // 损坏：当作没有，但先把原文件改名留着（下面会重建 profiles.json）
+        console.warn("profiles.json is corrupt, keeping a copy:", e);
+        const stamp = new Date()
+          .toISOString()
+          .replace(/[-:T]/g, "")
+          .slice(0, 14);
+        await backend
+          .rename(file, `${file}.broken-${stamp}`)
+          .catch(err =>
+            console.warn("Keeping corrupt profiles.json failed:", err)
+          );
       }
     }
 
@@ -98,7 +122,8 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
 
   async save() {
     const instancePath = usePrefStore.getState().instancePath;
-    if (!instancePath) return;
+    // 没加载成功（列表为空）时绝不写：否则会用空列表盖掉磁盘上读不了的那份
+    if (!instancePath || !get().index.profiles.length) return;
     await backend.writeTextFile(
       await profilesFilePath(instancePath),
       `${JSON.stringify(get().index, null, 2)}\n`
@@ -123,35 +148,39 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
   /** Switch profiles: snapshot outgoing, then apply target state to disk. */
   async switchProfile(id) {
     const { index } = get();
-    if (id === index.currentId) return;
+    if (id === index.currentId) return true;
     const target = index.profiles.find(p => p.id === id);
-    if (!target) return;
+    if (!target) return false;
+    // 游戏退出时会覆写 Database.tdb 与 mod 配置：运行中切换会被它冲掉
+    if (blockedWhileRunning()) return false;
 
-    const outgoing = get().currentProfile();
-    if (outgoing) {
-      const snapshot = await get().captureCurrentState();
-      const updated: Profile = {
-        ...outgoing,
-        disabledFiles: snapshot.disabledFiles,
-        gameOptions: snapshot.gameOptions,
-        launchConfig: snapshot.launchConfig,
-        modConfigs: snapshot.modConfigs
-      };
-      set({
-        index: {
-          ...index,
-          profiles: index.profiles.map(p =>
-            p.id === outgoing.id ? updated : p
-          )
-        }
-      });
-    }
-
+    await get().snapshotCurrentProfile();
     await get().applyState(target);
     set({ index: { ...get().index, currentId: id } });
     await get().save();
+    await get().reloadAfterApply();
+    return true;
+  },
+
+  async snapshotCurrentProfile() {
+    const outgoing = get().currentProfile();
+    if (!outgoing) return;
+    const snapshot = await get().captureCurrentState();
+    const { index } = get();
+    set({
+      index: {
+        ...index,
+        profiles: index.profiles.map(p =>
+          p.id === outgoing.id ? { ...p, ...snapshot } : p
+        )
+      }
+    });
+  },
+
+  async reloadAfterApply() {
+    // applyState 改了选项：先等它写进 Database.tdb，再从磁盘重读实例
+    await flushOptionsSave();
     await get().load();
-    // Refresh app store (game options etc.) and signal all pages to re-fetch
     const instancePath = usePrefStore.getState().instancePath;
     if (instancePath) await useAppStore.getState().loadInstance(instancePath);
     useAppStore.getState().triggerRefresh();
@@ -159,6 +188,8 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
 
   /** Snapshot current disk state as a new profile, mark as current. */
   async createProfile(name) {
+    // 新配置从当前状态复制而来；旧配置也先存一下当前状态，切回去时不丢最近的改动
+    await get().snapshotCurrentProfile();
     const snapshot = await get().captureCurrentState();
     const profile: Profile = {
       id: genId(),
@@ -179,22 +210,19 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
 
   async deleteProfile(id) {
     const { index } = get();
-    if (index.profiles.length <= 1) return; // keep at least one
+    if (index.profiles.length <= 1) return false; // keep at least one
     const next = index.profiles.filter(p => p.id !== id);
     let newCurrentId = index.currentId;
     const switched = index.currentId === id;
     if (switched) {
+      if (blockedWhileRunning()) return false;
       newCurrentId = next[0].id;
       await get().applyState(next[0]);
     }
     set({ index: { profiles: next, currentId: newCurrentId } });
     await get().save();
-    if (switched) {
-      await get().load();
-      const instancePath = usePrefStore.getState().instancePath;
-      if (instancePath) await useAppStore.getState().loadInstance(instancePath);
-      useAppStore.getState().triggerRefresh();
-    }
+    if (switched) await get().reloadAfterApply();
+    return true;
   },
 
   async renameProfile(id, name) {
@@ -316,18 +344,31 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
         currentDisabled.add(f);
       }
     }
+    // 逐个容错：配置里记着的文件可能已经被删 / 改名，跳过它，别让切换停在一半
+    const toggle = async (logical: string, enable: boolean) => {
+      try {
+        await get().toggleFile(logical, enable);
+      } catch (e) {
+        console.warn(
+          `Profile: cannot ${enable ? "enable" : "disable"} ${logical}:`,
+          e
+        );
+      }
+    };
     const targetDisabled = new Set(profile.disabledFiles);
     for (const logical of currentDisabled) {
-      if (!targetDisabled.has(logical)) await get().toggleFile(logical, true);
+      if (!targetDisabled.has(logical)) await toggle(logical, true);
     }
     for (const logical of targetDisabled) {
-      if (!currentDisabled.has(logical)) await get().toggleFile(logical, false);
+      if (!currentDisabled.has(logical)) await toggle(logical, false);
     }
 
-    // 2. Game options: merge subset (keep levelLock/highscores), persisted by watcher
+    // 2. Game options: merge subset (keep levelLock/highscores) into a *new*
+    //    object — the write-back watcher only reacts to a changed reference.
     const app = useAppStore.getState();
-    if (app.selectedInstanceData) {
-      const o = app.selectedInstanceData.options;
+    // 老配置可能没存过选项（创建时实例还没加载）：没有就不动
+    if (app.selectedInstanceData && profile.gameOptions?.keyForward != null) {
+      const o = structuredClone(app.selectedInstanceData.options);
       const g = profile.gameOptions;
       o.volume = g.volume;
       o.syncToScreen = g.syncToScreen;
@@ -340,7 +381,6 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
       o.invertCamRotation = g.invertCamRotation;
       o.cloudLayer = g.cloudLayer;
       o.lastPlayer = g.lastPlayer;
-      // trigger a save by mutating the store
       useAppStore.setState({
         selectedInstanceData: { ...app.selectedInstanceData, options: o }
       });

@@ -174,6 +174,8 @@ export function TestNetworkConfig(arg1:netcfg.NetworkConfig,arg2:string):Promise
 
 export function ToggleWindow():Promise<void>;
 
+export function Trash(arg1:string):Promise<void>;
+
 export function Unzip(arg1:string,arg2:string):Promise<void>;
 
 export function ValidateBrp(arg1:string,arg2:string):Promise<ballance.BrpInfo>;

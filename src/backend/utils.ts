@@ -1,57 +1,59 @@
 export const parseBallanceLaunchConfig = (
   rawConfig: RawLaunchConfig
-): BallanceLaunchConfig => ({
-  Window: {
-    ClipCursor: rawConfig["Window"]["ClipCursor"] === "1",
-    Borderless: rawConfig["Window"]["Borderless"] === "1",
-    ChildWindowRendering: rawConfig["Window"]["ChildWindowRendering"] === "1",
-    AlwaysHandleInput: rawConfig["Window"]["AlwaysHandleInput"] === "1",
-    X: parseInt(rawConfig["Window"]["X"]),
-    Y: parseInt(rawConfig["Window"]["Y"])
-  },
-  Graphics: {
-    Width: parseInt(rawConfig["Graphics"]["Width"]),
-    Height: parseInt(rawConfig["Graphics"]["Height"]),
-    FullScreen: rawConfig["Graphics"]["FullScreen"] === "1",
-    Driver: parseInt(rawConfig["Graphics"]["Driver"]),
-    DisableDithering: rawConfig["Graphics"]["DisableDithering"] === "1",
-    DisableSpecular: rawConfig["Graphics"]["DisableSpecular"] === "1",
-    DisableMipmap: rawConfig["Graphics"]["DisableMipmap"] === "1",
-    DisablePerspectiveCorrection:
-      rawConfig["Graphics"]["DisablePerspectiveCorrection"] === "1",
-    ForceLinearFog: rawConfig["Graphics"]["ForceLinearFog"] === "1",
-    ForceSoftware: rawConfig["Graphics"]["ForceSoftware"] === "1",
-    DisableFilter: rawConfig["Graphics"]["DisableFilter"] === "1",
-    EnsureVertexShader: rawConfig["Graphics"]["EnsureVertexShader"] === "1",
-    UseIndexBuffers: rawConfig["Graphics"]["UseIndexBuffers"] === "1",
-    SortTransparentObjects:
-      rawConfig["Graphics"]["SortTransparentObjects"] === "1",
-    TextureCacheManagement:
-      rawConfig["Graphics"]["TextureCacheManagement"] === "1",
-    EnableDebugMode: rawConfig["Graphics"]["EnableDebugMode"] === "1",
-    EnableScreenDump: rawConfig["Graphics"]["EnableScreenDump"] === "1",
-    Antialias: parseInt(rawConfig["Graphics"]["Antialias"]),
-    VertexCache: parseInt(rawConfig["Graphics"]["VertexCache"]),
-    BitsPerPixel: parseInt(rawConfig["Graphics"]["BitsPerPixel"]),
-    SpriteVideoFormat: rawConfig["Graphics"]["SpriteVideoFormat"],
-    TextureVideoFormat: rawConfig["Graphics"]["TextureVideoFormat"]
-  },
-  Game: {
-    Language: parseInt(rawConfig["Game"]["Language"]),
-    UnlockFramerate: rawConfig["Game"]["UnlockFramerate"] === "1",
-    ApplyHotfix: rawConfig["Game"]["ApplyHotfix"] === "1",
-    UnlockWidescreen: rawConfig["Game"]["UnlockWidescreen"] === "1",
-    UnlockHighResolution: rawConfig["Game"]["UnlockHighResolution"] === "1",
-    SkipOpening: rawConfig["Game"]["SkipOpening"] === "1",
-    Debug: rawConfig["Game"]["Debug"] === "1",
-    Rookie: rawConfig["Game"]["Rookie"] === "1"
-  },
-  Startup: {
-    LogMode: rawConfig["Startup"]["LogMode"] === "1",
-    Verbose: rawConfig["Startup"]["Verbose"] === "1",
-    ManualSetup: rawConfig["Startup"]["ManualSetup"] === "1"
-  }
-});
+): BallanceLaunchConfig => {
+  // 缺了某一节（老版本新 Player 写的 Player.ini）时当成空的，别让选项页崩成空白
+  const sec = (name: string) => rawConfig[name] ?? {};
+  return {
+    Window: {
+      ClipCursor: sec("Window")["ClipCursor"] === "1",
+      Borderless: sec("Window")["Borderless"] === "1",
+      ChildWindowRendering: sec("Window")["ChildWindowRendering"] === "1",
+      AlwaysHandleInput: sec("Window")["AlwaysHandleInput"] === "1",
+      X: parseInt(sec("Window")["X"]),
+      Y: parseInt(sec("Window")["Y"])
+    },
+    Graphics: {
+      Width: parseInt(sec("Graphics")["Width"]),
+      Height: parseInt(sec("Graphics")["Height"]),
+      FullScreen: sec("Graphics")["FullScreen"] === "1",
+      Driver: parseInt(sec("Graphics")["Driver"]),
+      DisableDithering: sec("Graphics")["DisableDithering"] === "1",
+      DisableSpecular: sec("Graphics")["DisableSpecular"] === "1",
+      DisableMipmap: sec("Graphics")["DisableMipmap"] === "1",
+      DisablePerspectiveCorrection:
+        sec("Graphics")["DisablePerspectiveCorrection"] === "1",
+      ForceLinearFog: sec("Graphics")["ForceLinearFog"] === "1",
+      ForceSoftware: sec("Graphics")["ForceSoftware"] === "1",
+      DisableFilter: sec("Graphics")["DisableFilter"] === "1",
+      EnsureVertexShader: sec("Graphics")["EnsureVertexShader"] === "1",
+      UseIndexBuffers: sec("Graphics")["UseIndexBuffers"] === "1",
+      SortTransparentObjects: sec("Graphics")["SortTransparentObjects"] === "1",
+      TextureCacheManagement: sec("Graphics")["TextureCacheManagement"] === "1",
+      EnableDebugMode: sec("Graphics")["EnableDebugMode"] === "1",
+      EnableScreenDump: sec("Graphics")["EnableScreenDump"] === "1",
+      Antialias: parseInt(sec("Graphics")["Antialias"]),
+      VertexCache: parseInt(sec("Graphics")["VertexCache"]),
+      BitsPerPixel: parseInt(sec("Graphics")["BitsPerPixel"]),
+      SpriteVideoFormat: sec("Graphics")["SpriteVideoFormat"],
+      TextureVideoFormat: sec("Graphics")["TextureVideoFormat"]
+    },
+    Game: {
+      Language: parseInt(sec("Game")["Language"]),
+      UnlockFramerate: sec("Game")["UnlockFramerate"] === "1",
+      ApplyHotfix: sec("Game")["ApplyHotfix"] === "1",
+      UnlockWidescreen: sec("Game")["UnlockWidescreen"] === "1",
+      UnlockHighResolution: sec("Game")["UnlockHighResolution"] === "1",
+      SkipOpening: sec("Game")["SkipOpening"] === "1",
+      Debug: sec("Game")["Debug"] === "1",
+      Rookie: sec("Game")["Rookie"] === "1"
+    },
+    Startup: {
+      LogMode: sec("Startup")["LogMode"] === "1",
+      Verbose: sec("Startup")["Verbose"] === "1",
+      ManualSetup: sec("Startup")["ManualSetup"] === "1"
+    }
+  };
+};
 
 export const dumpBallanceLaunchConfig = (
   config: BallanceLaunchConfig

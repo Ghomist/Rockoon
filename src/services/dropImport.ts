@@ -4,7 +4,7 @@ import { join } from "@/platform/path";
 import { importFromFile } from "@/services/brp";
 import { askSkyTarget } from "@/services/sky";
 import { useAppStore } from "@/stores/app";
-import { message } from "@/utils/ui/feedback";
+import { dialog, message } from "@/utils/ui/feedback";
 
 type DirectKind = "map" | "mod" | "sky" | "texture" | "sound";
 
@@ -66,6 +66,29 @@ function classifyDroppedFile(
   return null;
 }
 
+/** 目标位置已有同名文件时问一句：覆盖 / 跳过这些（关掉弹窗 = 跳过） */
+function askOverwrite(names: string[]): Promise<boolean> {
+  const shown = names.slice(0, 8).join("、");
+  const more =
+    names.length > 8
+      ? t("dropImport.andMore", { count: names.length - 8 })
+      : "";
+  return new Promise(resolve => {
+    dialog.warning({
+      title: t("dropImport.overwriteTitle"),
+      content: t("dropImport.overwriteContent", {
+        count: names.length,
+        files: shown + more
+      }),
+      positiveText: t("dropImport.overwrite"),
+      negativeText: t("dropImport.skipExisting"),
+      onPositiveClick: () => resolve(true),
+      onNegativeClick: () => resolve(false),
+      onClose: () => resolve(false)
+    });
+  });
+}
+
 /**
  * 拖进窗口的文件：自动按扩展名/命名识别类型并导入到当前游戏实例。
  * - `.brp` / `.zip` → BRP 资源包管线
@@ -116,6 +139,12 @@ export async function importDroppedFiles(paths: string[]): Promise<void> {
   const importedCounts = new Map<DirectKind, number>();
   const failed: string[] = [];
 
+  // 先算好每个文件要去哪：同名文件已存在的要先问用户（以前是直接覆盖）
+  const planned: {
+    item: (typeof direct)[number];
+    name: string;
+    target: string;
+  }[] = [];
   for (const item of direct) {
     if (item.kind === "sky" && item.skyLetter === "X" && !skyTarget) {
       continue;
@@ -130,9 +159,27 @@ export async function importDroppedFiles(paths: string[]): Promise<void> {
       name = name.replace(/^Sky_X_/i, `Sky_${skyTarget}_`);
     }
     const spec = DIRECT_TARGET[item.kind];
+    const targetDir = await join(instance.path, ...spec.segments);
+    planned.push({ item, name, target: await join(targetDir, name) });
+  }
+  const existing = new Set<string>();
+  for (const p of planned) {
+    if (await backend.exists(p.target)) existing.add(p.target);
+    else if (await backend.exists(`${p.target}.disable`)) {
+      // 被禁用的同名资源：覆盖它本身并保持禁用，不另起一份启用的
+      p.target = `${p.target}.disable`;
+      existing.add(p.target);
+    }
+  }
+  const overwrite =
+    existing.size === 0 ||
+    (await askOverwrite(
+      planned.filter(p => existing.has(p.target)).map(p => p.name)
+    ));
+
+  for (const { item, name, target: targetPath } of planned) {
+    if (!overwrite && existing.has(targetPath)) continue;
     try {
-      const targetDir = await join(instance.path, ...spec.segments);
-      const targetPath = await join(targetDir, name);
       await backend.copy(item.path, targetPath);
       importedCounts.set(item.kind, (importedCounts.get(item.kind) ?? 0) + 1);
     } catch (e) {

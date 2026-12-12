@@ -1,7 +1,6 @@
 import backend from "@/backend";
 import { switchLanguage } from "@/i18n";
 import { centerWindow } from "@/platform/window";
-import { join } from "@/platform/path";
 import { useAppStore } from "./app";
 import {
   clearLegacyLocalStorage,
@@ -13,49 +12,9 @@ import { flushInstanceStateSave } from "./instanceState";
 import { useProfilesStore } from "./profiles";
 import { useCapabilitiesStore } from "./capabilities";
 import { initDownloadProxy } from "@/services/network";
+import { flushOptionsSave, watchOptions } from "./options";
 
-// ── 选项写回 Database.tdb ───────────────────────────────────
-// 拖滑块 / 连点开关时选项会连着变好几次：合并成一次写（防抖），
-// 并且写入一个接一个排队 —— 否则几次异步写入可能乱序完成，旧值盖掉新值。
-
-const OPTIONS_SAVE_DELAY = 300;
-
-let pendingOptions: { instancePath: string; options: BallanceOptions } | null =
-  null;
-let optionsTimer: number | undefined;
-let optionsChain: Promise<void> = Promise.resolve();
-
-/** 立刻把还没写的选项写进 Database.tdb（启动游戏前调用，保证游戏读到的是最新的）。 */
-export function flushOptionsSave(): Promise<void> {
-  window.clearTimeout(optionsTimer);
-  optionsTimer = undefined;
-  const job = pendingOptions;
-  pendingOptions = null;
-  if (job) {
-    optionsChain = optionsChain.then(async () => {
-      try {
-        const dbPath = await join(job.instancePath, "Database.tdb");
-        await backend.saveOptions(dbPath, job.options);
-      } catch (e) {
-        // 实例可能已经被移走了；记一笔，不打断后续写入
-        console.warn("Failed to save options:", e);
-      }
-    });
-  }
-  return optionsChain;
-}
-
-function scheduleOptionsSave(instancePath: string, options: BallanceOptions) {
-  // 换了实例：先把上一个实例没写完的写掉
-  if (pendingOptions && pendingOptions.instancePath !== instancePath)
-    void flushOptionsSave();
-  pendingOptions = { instancePath, options };
-  window.clearTimeout(optionsTimer);
-  optionsTimer = window.setTimeout(
-    () => void flushOptionsSave(),
-    OPTIONS_SAVE_DELAY
-  );
-}
+export { flushOptionsSave };
 
 /**
  * Wire up store subscriptions and load initial state.
@@ -110,16 +69,8 @@ export const initStores = async (): Promise<void> => {
       clearLegacyLocalStorage();
     }
 
-    // 4. selectedInstanceData.options changes → write back to Database.tdb.
-    //    applyState produces a new options object, so reference equality is enough.
-    useAppStore.subscribe(
-      s => s.selectedInstanceData?.options,
-      o => {
-        const instance = useAppStore.getState().selectedInstanceData;
-        if (!instance || !o) return;
-        scheduleOptionsSave(instance.path, o);
-      }
-    );
+    // 4. 选项变化 → 写回 Database.tdb（规则见 stores/options.ts）
+    watchOptions();
 
     // 关窗口前把还没写的选项和配置写掉
     window.addEventListener("beforeunload", () => {

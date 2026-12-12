@@ -181,3 +181,26 @@ func platformExtraLogs() []GameLogSource {
 	}
 	return []GameLogSource{src}
 }
+
+// platformTrash moves path into ~/.Trash (renaming on name clashes, like Finder).
+func platformTrash(path string) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	trash := filepath.Join(home, ".Trash")
+	if err := os.MkdirAll(trash, 0o755); err != nil {
+		return err
+	}
+	base := filepath.Base(path)
+	ext := filepath.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	dst := filepath.Join(trash, base)
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(dst); os.IsNotExist(err) {
+			break
+		}
+		dst = filepath.Join(trash, fmt.Sprintf("%s %d%s", stem, i, ext))
+	}
+	return os.Rename(path, dst)
+}

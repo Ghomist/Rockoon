@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lock, LockOpen, Pencil, Trophy } from "lucide-react";
 import { useAppStore } from "@/stores/app";
+import { editOptions } from "@/stores/options";
 import { useT } from "@/i18n";
 import { message } from "@/utils/ui/feedback";
 import ListViewPage from "@/views/components/ListViewPage";
@@ -24,16 +25,6 @@ import {
   TableRow
 } from "@/components/ui/table";
 
-// In-place mutate + replace options ref so the store subscription persists.
-const mutateOptions = (mutator: (opts: BallanceOptions) => void): void => {
-  const cur = useAppStore.getState().selectedInstanceData;
-  if (!cur) return;
-  mutator(cur.options);
-  useAppStore.setState({
-    selectedInstanceData: { ...cur, options: { ...cur.options } }
-  });
-};
-
 export default function GameData() {
   const t = useT();
   const selectedInstanceData = useAppStore(s => s.selectedInstanceData);
@@ -49,17 +40,23 @@ export default function GameData() {
   const allUnlocked = levelLock.length > 0 && levelLock.every(Boolean);
 
   const onUnlockAll = () => {
-    mutateOptions(opts => {
-      opts.levelLock.fill(true);
-    });
+    if (
+      !editOptions(opts => {
+        opts.levelLock.fill(true);
+      })
+    )
+      return;
     message.success(t("gameData.message.unlockAllSuccess"));
   };
 
   const onToggleLevelLock = (level: number) => {
     const wasLocked = !!selectedInstanceData.options.levelLock[level - 1];
-    mutateOptions(opts => {
-      opts.levelLock[level - 1] = !wasLocked;
-    });
+    if (
+      !editOptions(opts => {
+        opts.levelLock[level - 1] = !wasLocked;
+      })
+    )
+      return;
     message.success(
       t(
         wasLocked
@@ -192,7 +189,7 @@ export default function GameData() {
                     <Input
                       value={row.player}
                       onChange={e =>
-                        mutateOptions(opts => {
+                        editOptions(opts => {
                           opts.highscores[editingLevel - 1] ??= [];
                           opts.highscores[editingLevel - 1][idx] ??= {
                             player: "",
@@ -209,7 +206,7 @@ export default function GameData() {
                       value={String(row.score)}
                       type="number"
                       onChange={e =>
-                        mutateOptions(opts => {
+                        editOptions(opts => {
                           opts.highscores[editingLevel - 1] ??= [];
                           opts.highscores[editingLevel - 1][idx] ??= {
                             player: "",

@@ -19,6 +19,7 @@ import { useT } from "@/i18n";
 import { formatFileSize } from "@/utils/format";
 import { dialog, message } from "@/utils/ui/feedback";
 import { launchMap } from "@/services/launcher";
+import { MAP_EXTS, walkMaps } from "@/services/mapFiles";
 import { importResources } from "@/services/resourceImport";
 import { editMapInBlender } from "@/services/mapping";
 import { MAP_EDITOR_ROUTE, openInMapEditor } from "@/services/mapEditor";
@@ -62,6 +63,20 @@ interface DirItem {
   size?: number;
   isDir: boolean;
   path: string; // relative path for dirs; "" for files
+  /** 所在文件夹的绝对路径（搜索结果可能来自子文件夹） */
+  dir: string;
+  /** 搜索结果：相对当前文件夹的子路径，显示在行内 */
+  where?: string;
+}
+
+/** 搜索结果来自子文件夹时，标出它在哪 */
+function WhereTag({ where }: { where: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 truncate text-muted-foreground">
+      <Folder className="size-3 shrink-0" />
+      {where}
+    </span>
+  );
 }
 
 export default function ResourcesMaps() {
@@ -76,8 +91,10 @@ export default function ResourcesMaps() {
   const [newFolderName, setNewFolderName] = useState("");
   const [showMoveDialog, setShowMoveDialog] = useState(false);
   const [itemToMove, setItemToMove] = useState<DirItem | null>(null);
-  /** 搜索关键词：只在当前目录内过滤（不跳目录），切目录时清空 */
+  /** 搜索关键词：在当前目录及其子文件夹里找（不跳目录），切目录时清空 */
   const [query, setQuery] = useState("");
+  /** 子文件夹里的搜索结果（当前这一层直接过滤 directoryList） */
+  const [deepResults, setDeepResults] = useState<DirItem[]>([]);
 
   useResourceUpdateCheck();
 
@@ -108,9 +125,53 @@ export default function ResourcesMaps() {
 
   /** 过滤后的列表；没输入关键词时就是整个目录 */
   const visibleList = useMemo(
-    () => directoryList.filter(item => matchesQuery(item.name, query)),
-    [directoryList, query]
+    () =>
+      query.trim()
+        ? [
+            ...directoryList.filter(item => matchesQuery(item.name, query)),
+            ...deepResults
+          ]
+        : directoryList,
+    [directoryList, deepResults, query]
   );
+
+  // 有关键词时把子文件夹也搜一遍（防抖，目录很深时不卡输入）
+  useEffect(() => {
+    const q = query.trim();
+    if (!q || !currentPath) {
+      setDeepResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void walkMaps(currentPath).then(entries => {
+        if (cancelled) return;
+        const rootRel = currentPath
+          .slice(rootPath.length)
+          .split(/[\\/]/)
+          .filter(Boolean)
+          .join("/");
+        setDeepResults(
+          entries
+            .filter(e => e.rel && matchesQuery(e.name, q))
+            .map(e => ({
+              name: e.name,
+              size: e.size,
+              isDir: e.isDir,
+              dir: e.dir,
+              where: e.rel,
+              path: e.isDir
+                ? [rootRel, e.rel, e.name].filter(Boolean).join("/")
+                : ""
+            }))
+        );
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, currentPath, rootPath, refreshKey]);
   const mapCount = visibleList.filter(i => !i.isDir).length;
 
   const parentPath = useMemo(() => {
@@ -144,15 +205,17 @@ export default function ResourcesMaps() {
       return {
         name: dirName,
         isDir: true,
+        dir: fullPath,
         path: relativePath ? `${relativePath}/${dirName}` : dirName
       };
     });
 
-    const files = await backend.list(fullPath, ["cmo", "nmo"]);
+    const files = await backend.list(fullPath, MAP_EXTS);
     const fileItems: DirItem[] = files.map(f => ({
       name: f.name,
       size: f.size,
       isDir: false,
+      dir: fullPath,
       path: ""
     }));
 
@@ -191,9 +254,12 @@ export default function ResourcesMaps() {
       positiveText: t("common.dialog.confirm"),
       negativeText: t("common.dialog.cancel"),
       onPositiveClick: async () => {
-        const fullPath = await join(currentPath, item.name);
-        if (item.isDir) await backend.remove_dir(fullPath);
-        else await backend.delete(fullPath);
+        try {
+          await backend.trash(await join(item.dir, item.name));
+        } catch (e) {
+          message.error(`${t("resources.delete.error")}: ${e}`);
+          return;
+        }
         await onRefresh();
         message.success(t("resources.delete.success"));
       }
@@ -204,7 +270,7 @@ export default function ResourcesMaps() {
   const confirmAndLaunch = (item: DirItem) => {
     const launch = () => {
       void (async () => {
-        await launchMap([currentPath, item.name].join("/"));
+        await launchMap([item.dir, item.name].join("/"));
       })().catch(() => {
         message.error(t("resources.launch.error"));
       });
@@ -276,7 +342,7 @@ export default function ResourcesMaps() {
     try {
       const sourcePath = itemToMove.isDir
         ? await join(rootPath, itemToMove.path)
-        : await join(currentPath, itemToMove.name);
+        : await join(itemToMove.dir, itemToMove.name);
       const targetFilePath = await join(targetPath, itemToMove.name);
       await backend.rename(sourcePath, targetFilePath);
       message.success(t("resources.move.success"));
@@ -384,10 +450,10 @@ export default function ResourcesMaps() {
 
       {visibleList.map(item => {
         const disabled = !item.isDir && isFileDisabled(item.name);
-        const filePath = `${currentPath}/${item.name}`;
+        const filePath = `${item.dir}/${item.name}`;
         return (
           <ResourceRow
-            key={item.name}
+            key={filePath}
             icon={item.isDir ? <Folder /> : <MapIcon />}
             iconClassName={
               item.isDir
@@ -398,10 +464,14 @@ export default function ResourcesMaps() {
             title={item.isDir ? item.name : getDisplayName(item.name)}
             meta={
               item.isDir ? (
-                <span>{t("resources.folder.name")}</span>
+                <>
+                  <span>{t("resources.folder.name")}</span>
+                  {item.where && <WhereTag where={item.where} />}
+                </>
               ) : (
                 <>
                   <ExtTag>{getFileExtension(item.name)}</ExtTag>
+                  {item.where && <WhereTag where={item.where} />}
                   <span className="tabular-nums">
                     {formatFileSize(item.size!)}
                   </span>
@@ -431,7 +501,7 @@ export default function ResourcesMaps() {
                   <RowAction
                     label={t("mapEditor.editButton")}
                     onClick={() =>
-                      void join(currentPath || rootPath, item.name)
+                      void join(item.dir, item.name)
                         .then(openInMapEditor)
                         .then(() => navigate(MAP_EDITOR_ROUTE))
                         .catch(e =>
@@ -448,9 +518,7 @@ export default function ResourcesMaps() {
                   <RowAction
                     label={t("mapping.edit.button")}
                     onClick={() =>
-                      void join(currentPath || rootPath, item.name).then(
-                        editMapInBlender
-                      )
+                      void join(item.dir, item.name).then(editMapInBlender)
                     }
                   >
                     <PenTool />

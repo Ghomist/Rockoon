@@ -458,7 +458,12 @@
     "item": "{count} {category} → {target}",
     "success": "Imported: {summary}",
     "failed": "Failed to import: {files}",
-    "skipped": "Skipped unsupported files: {files}"
+    "skipped": "Skipped unsupported files: {files}",
+    "overwriteTitle": "Files already exist",
+    "overwriteContent": "{count} file(s) already exist: {files}. Replace them with the dropped files?",
+    "overwrite": "Replace",
+    "skipExisting": "Skip them",
+    "andMore": " and {count} more"
   },
   "header": {
     "pleaseLogin": "Please log in"
@@ -944,7 +949,11 @@
     "removed": "Removed",
     "error": "Update failed, please try again later",
     "dismiss": "You can check for updates in Settings",
-    "restarting": "Update installed — restarting the launcher…"
+    "restarting": "Update installed — restarting the launcher…",
+    "skipVersion": "Skip this version (don't remind me at startup)",
+    "skipped": "Skipped {version}. You can still check for updates in Settings.",
+    "tasksRunning": "{count} download task(s) are still running. The launcher restarts after updating, which will interrupt them.",
+    "updateAnyway": "Update anyway"
   },
   "gameData": {
     "levelLabel": "Level {i}",
@@ -1009,8 +1018,9 @@
     },
     "delete": {
       "button": "Delete",
-      "message": "Are you sure you want to delete {name}? \nThe files will not be retrieved!",
-      "success": "File deleted"
+      "message": "Delete {name}? It will be moved to the Recycle Bin.",
+      "success": "Moved to the Recycle Bin",
+      "error": "Delete failed"
     },
     "import": {
       "button": "Import",
@@ -1369,5 +1379,14 @@
     "viewImage": "View preview",
     "prevImage": "Previous",
     "nextImage": "Next"
+  },
+  "options": {
+    "lockedWhileRunning": "The game is running. Quit the game before changing this."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong on this page",
+    "desc": "You can switch to another page and keep going. If it keeps happening, reload the launcher and report the error below.",
+    "retry": "Try again",
+    "reload": "Reload"
   }
 }

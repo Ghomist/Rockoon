@@ -106,6 +106,8 @@ type ModConfig = {
   entries: {
     [category: string]: ModConfigEntry[];
   };
+  /** 分类在文件里的顺序（对象键没有顺序） */
+  order?: string[];
 };
 
 type KeySchema = {

@@ -19,20 +19,20 @@ import (
 )
 
 const (
-	createNoWindow       = 0x08000000
-	highPriorityClass    = 0x00000080
-	stillActive          = 259
-	seeMaskNoCloseProc   = 0x00000040
-	seeMaskNoAsync       = 0x00000100
-	swShowNormal         = 1
-	errorElevationReq    = 740
-	errorCancelled       = 1223
+	createNoWindow     = 0x08000000
+	highPriorityClass  = 0x00000080
+	stillActive        = 259
+	seeMaskNoCloseProc = 0x00000040
+	seeMaskNoAsync     = 0x00000100
+	swShowNormal       = 1
+	errorElevationReq  = 740
+	errorCancelled     = 1223
 )
 
 var (
-	procSetPriorityClass    = kernel32.NewProc("SetPriorityClass")
-	procGetProcessId        = kernel32.NewProc("GetProcessId")
-	procShellExecuteExW     = shell32.NewProc("ShellExecuteExW")
+	procSetPriorityClass = kernel32.NewProc("SetPriorityClass")
+	procGetProcessId     = kernel32.NewProc("GetProcessId")
+	procShellExecuteExW  = shell32.NewProc("ShellExecuteExW")
 )
 
 type shellExecuteInfoW struct {
@@ -132,7 +132,9 @@ func spawnElevated(cwd, bin string, env map[string]string, args []string, highPr
 	var wrapperPath string
 	if len(env) > 0 {
 		var sb strings.Builder
-		sb.WriteString("@echo off\r\n")
+		// The wrapper is written as UTF-8: switch cmd to that code page first, or
+		// non-ASCII map paths / install folders are mangled on their way to the game.
+		sb.WriteString("@echo off\r\nchcp 65001 >nul\r\n")
 		for k, v := range env {
 			fmt.Fprintf(&sb, "set \"%s=%s\"\r\n", k, strings.ReplaceAll(v, "%", "%%"))
 		}

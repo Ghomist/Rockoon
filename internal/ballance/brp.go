@@ -10,6 +10,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+
+	"rockoon/internal/assets"
+	"rockoon/internal/fsutil"
 )
 
 var skyDirections = []string{"Back", "Down", "Front", "Left", "Right"}
@@ -286,9 +290,9 @@ func validateSound(contentFiles []string, instancePath string) error {
 			return fmt.Errorf("V13: sound 类型仅允许 .wav 文件：%s", f)
 		}
 	}
-	vanilla := listVanillaFilenames(filepath.Join(instancePath, "Sounds"))
+	vanilla := listVanillaFilenames(instancePath, "Sounds")
 	for _, f := range contentFiles {
-		if _, ok := vanilla[f]; !ok {
+		if _, ok := vanilla[strings.ToLower(f)]; !ok {
 			return fmt.Errorf("V13: 文件名「%s」不存在于原版 Sounds/ 中", f)
 		}
 	}
@@ -329,9 +333,9 @@ func validateTexture(contentFiles []string, instancePath string) error {
 			return fmt.Errorf("V16: texture 类型 content/ 不允许子目录")
 		}
 	}
-	vanilla := listVanillaFilenames(filepath.Join(instancePath, "Textures"))
+	vanilla := listVanillaFilenames(instancePath, "Textures")
 	for _, f := range contentFiles {
-		if _, ok := vanilla[f]; !ok {
+		if _, ok := vanilla[strings.ToLower(f)]; !ok {
 			return fmt.Errorf("V16: 文件名「%s」不存在于原版 Textures/ 中", f)
 		}
 	}
@@ -393,6 +397,10 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 
 	cleanTarget := filepath.Clean(targetDir)
 	installed := make([]string, 0)
+	// Files are written next to their targets and only swapped in once the
+	// whole package extracted fine, so a failure never leaves half a resource.
+	var stage fsutil.Stage
+	defer stage.Abort()
 	installedSkySlots := make(map[string]struct{})
 	installedSkyUpSlots := make(map[string]struct{})
 	for _, entry := range zr.File {
@@ -426,14 +434,18 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 			!strings.EqualFold(dest, cleanTarget) {
 			return BrpInstallResult{}, fmt.Errorf("安装路径越界：%s", dest)
 		}
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return BrpInstallResult{}, err
+		// A resource the user disabled stays disabled: update the .disable file
+		// instead of adding a second, enabled copy next to it.
+		if _, err := os.Stat(dest); os.IsNotExist(err) {
+			if _, err := os.Stat(dest + ".disable"); err == nil {
+				dest += ".disable"
+			}
 		}
 		rc, err := entry.Open()
 		if err != nil {
 			return BrpInstallResult{}, err
 		}
-		out, err := os.Create(dest)
+		out, err := stage.Create(dest)
 		if err != nil {
 			rc.Close()
 			return BrpInstallResult{}, err
@@ -448,6 +460,10 @@ func InstallBrp(archivePath, instancePath string, skyLetter string) (BrpInstallR
 			return BrpInstallResult{}, closeErr
 		}
 		installed = append(installed, dest)
+	}
+
+	if err := stage.Commit(); err != nil {
+		return BrpInstallResult{}, err
 	}
 
 	// Installing a 5-face skybox (without Up) clears any pre-existing Up texture
@@ -557,15 +573,45 @@ func matchesExt(name string, exts []string) bool {
 	return false
 }
 
-func listVanillaFilenames(dir string) map[string]struct{} {
+// vanillaManifestNames maps a top-level folder ("Sounds", "Textures") to the
+// lower-cased file names the original game ships there, from the embedded hash
+// manifest — so a deleted original file can still be restored.
+var vanillaManifestNames = sync.OnceValue(func() map[string]map[string]struct{} {
+	out := make(map[string]map[string]struct{})
+	var m struct {
+		Files map[string]string `json:"files"`
+	}
+	if err := json.Unmarshal(assets.VanillaManifestJSON, &m); err != nil {
+		return out
+	}
+	for rel := range m.Files {
+		dir, name, ok := strings.Cut(rel, "/")
+		if !ok || strings.Contains(name, "/") {
+			continue
+		}
+		if out[dir] == nil {
+			out[dir] = make(map[string]struct{})
+		}
+		out[dir][strings.ToLower(name)] = struct{}{}
+	}
+	return out
+})
+
+// listVanillaFilenames returns the lower-cased names a sound / texture package
+// may replace in <instance>/<dir>: the original game's files plus whatever is
+// already there (game folders are case-insensitive on Windows).
+func listVanillaFilenames(instancePath, dir string) map[string]struct{} {
 	out := make(map[string]struct{})
-	entries, err := os.ReadDir(dir)
+	for name := range vanillaManifestNames()[dir] {
+		out[name] = struct{}{}
+	}
+	entries, err := os.ReadDir(filepath.Join(instancePath, dir))
 	if err != nil {
 		return out
 	}
 	for _, e := range entries {
 		if !e.IsDir() {
-			out[e.Name()] = struct{}{}
+			out[strings.ToLower(e.Name())] = struct{}{}
 		}
 	}
 	return out

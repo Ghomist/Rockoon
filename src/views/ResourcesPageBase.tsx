@@ -138,7 +138,12 @@ export default function ResourcesPageBase({ type }: Props) {
       positiveText: t("common.dialog.confirm"),
       negativeText: t("common.dialog.cancel"),
       onPositiveClick: async () => {
-        await backend.delete(await join(rscPath, file.name));
+        try {
+          await backend.trash(await join(rscPath, file.name));
+        } catch (e) {
+          message.error(`${t("resources.delete.error")}: ${e}`);
+          return;
+        }
         await onRefresh();
         message.success(t("resources.delete.success"));
       }

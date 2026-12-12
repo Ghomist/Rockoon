@@ -7,6 +7,7 @@ import { buildQueueForPackages } from "@/services/deepLinkImport";
 import { hubFetch } from "@/services/hub";
 import {
   checkResourceUpdates,
+  dependencySatisfied,
   resourceKey,
   useResourceUpdatesStore
 } from "@/services/resourceUpdates";
@@ -139,6 +140,8 @@ export async function startBundleImport(
   let ok = 0;
   let failed = 0;
   for (const task of queue) {
+    if (task.isDependency && (await dependencySatisfied(instance.path, task)))
+      continue;
     // BRP 先装到 Maps/ 根下再挪进合集文件夹：根下已有同名文件（玩家自己的那份）时先挪开，装完放回去
     let parked: { from: string; to: string } | undefined;
     const fileName = fileNames.get(task.packageId);

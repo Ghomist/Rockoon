@@ -6,7 +6,12 @@ import {
   type DialogVariant
 } from "./dialog-store";
 
-type ToastOptions = { duration?: number; description?: string };
+type ToastOptions = {
+  duration?: number;
+  description?: string;
+  /** 同 id 的提示只显示一条（连点时不刷屏） */
+  id?: string;
+};
 
 interface LoadingHandle {
   destroy: () => void;
@@ -18,7 +23,7 @@ const wrap =
   (text: string, opts: ToastOptions = {}): LoadingHandle => {
     let id: string | number;
     const dismiss = () => toast.dismiss(id);
-    const base = { description: opts.description };
+    const base = { description: opts.description, id: opts.id };
     id =
       opts.duration === 0
         ? toast[variant === "loading" ? "loading" : variant](

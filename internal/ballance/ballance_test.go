@@ -226,18 +226,14 @@ func TestLaunchAndModConfig(t *testing.T) {
 		Categories: map[string]string{"General": "General settings"},
 		Entries: map[string][]ConfigEntry{
 			"General": {
-				{Name: "Enabled", Description: "Enable mod", Datatype: "Boolean", Value: "true"},
-				{Name: "Speed", Description: "Speed mult", Datatype: "Float", Value: "1.5"},
+				{Name: "Enabled", Description: "Enable mod", Datatype: "B", Value: "1"},
+				{Name: "Speed", Description: "Speed mult", Datatype: "F", Value: "1.5"},
 			},
 		},
 	}
-	// Note ReadModConfig skips the first header line (same as Rust `&lines[1..]`)
 	if err := SaveModConfig(cfgPath, modCfg); err != nil {
 		t.Fatalf("SaveModConfig: %v", err)
 	}
-	// Prepend a header line like BML generates
-	raw, _ := os.ReadFile(cfgPath)
-	_ = os.WriteFile(cfgPath, append([]byte("# BML Config\n"), raw...), 0o644)
 	gotMod, err := ReadModConfig(cfgPath)
 	if err != nil {
 		t.Fatalf("ReadModConfig: %v", err)
@@ -318,12 +314,12 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 	// 1. Sky BRP with placeholder replacement
 	skyZip := filepath.Join(dir, "sky.brp")
 	writeZipFiles(t, skyZip, map[string][]byte{
-		"manifest.json":            []byte(`{"manifest_version":1,"category":"sky","name":"test"}`),
-		"content/Sky_X_Back.bmp":   []byte("BM"),
-		"content/Sky_X_Down.bmp":   []byte("BM"),
-		"content/Sky_X_Front.bmp":  []byte("BM"),
-		"content/Sky_X_Left.bmp":   []byte("BM"),
-		"content/Sky_X_Right.bmp":  []byte("BM"),
+		"manifest.json":           []byte(`{"manifest_version":1,"category":"sky","name":"test"}`),
+		"content/Sky_X_Back.bmp":  []byte("BM"),
+		"content/Sky_X_Down.bmp":  []byte("BM"),
+		"content/Sky_X_Front.bmp": []byte("BM"),
+		"content/Sky_X_Left.bmp":  []byte("BM"),
+		"content/Sky_X_Right.bmp": []byte("BM"),
 	})
 	inst := filepath.Join(dir, "inst")
 	res, err := InstallBrp(skyZip, inst, "l")
@@ -343,13 +339,13 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 	// 1b. 6-face Sky BRP (with optional Up) installs Up, and a subsequent 5-face install deletes it
 	skyFullZip := filepath.Join(dir, "sky-full.brp")
 	writeZipFiles(t, skyFullZip, map[string][]byte{
-		"manifest.json":            []byte(`{"manifest_version":1,"category":"sky","name":"full"}`),
-		"content/Sky_X_Back.bmp":   []byte("BM"),
-		"content/Sky_X_Down.bmp":   []byte("BM"),
-		"content/Sky_X_Front.bmp":  []byte("BM"),
-		"content/Sky_X_Left.bmp":   []byte("BM"),
-		"content/Sky_X_Right.bmp":  []byte("BM"),
-		"content/Sky_X_Up.bmp":     []byte("BM-UP"),
+		"manifest.json":           []byte(`{"manifest_version":1,"category":"sky","name":"full"}`),
+		"content/Sky_X_Back.bmp":  []byte("BM"),
+		"content/Sky_X_Down.bmp":  []byte("BM"),
+		"content/Sky_X_Front.bmp": []byte("BM"),
+		"content/Sky_X_Left.bmp":  []byte("BM"),
+		"content/Sky_X_Right.bmp": []byte("BM"),
+		"content/Sky_X_Up.bmp":    []byte("BM-UP"),
 	})
 	fullRes, err := InstallBrp(skyFullZip, inst, "l")
 	if err != nil {
@@ -384,9 +380,9 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 	// 2. Mod BRP loader selection & mismatch
 	modZip := filepath.Join(dir, "mod.brp")
 	writeZipFiles(t, modZip, map[string][]byte{
-		"manifest.json":      []byte(`{"manifest_version":1,"category":"mod","name":"dual"}`),
-		"content/A.bmod":     []byte("bml"),
-		"content/A.bmodp":    []byte("bmlp"),
+		"manifest.json":   []byte(`{"manifest_version":1,"category":"mod","name":"dual"}`),
+		"content/A.bmod":  []byte("bml"),
+		"content/A.bmodp": []byte("bmlp"),
 	})
 	instBmlp := filepath.Join(dir, "inst-bmlp")
 	_ = os.MkdirAll(filepath.Join(instBmlp, "BuildingBlocks"), 0o755)
@@ -414,8 +410,8 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 	// 3. Reject path traversal (V7)
 	evilZip := filepath.Join(dir, "evil.brp")
 	writeZipFiles(t, evilZip, map[string][]byte{
-		"manifest.json":     []byte(`{"manifest_version":1,"category":"x-patch"}`),
-		"content/../x.txt":  []byte("boom"),
+		"manifest.json":    []byte(`{"manifest_version":1,"category":"x-patch"}`),
+		"content/../x.txt": []byte("boom"),
 	})
 	if _, err := ValidateBrp(evilZip, inst); err == nil || !strings.Contains(err.Error(), "V7") {
 		t.Fatalf("expected V7 error, got %v", err)

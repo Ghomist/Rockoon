@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/bits"
 	"os"
+	"rockoon/internal/fsutil"
 )
 
 type vtValueType int32
@@ -253,7 +254,7 @@ func (db *tdb) dump() error {
 		content[i] = encodeByte(content[i])
 	}
 
-	return os.WriteFile(db.dbPath, content, 0o644)
+	return fsutil.WriteFileAtomic(db.dbPath, content, 0o644)
 }
 
 func (db *tdb) getTable(name string) (*vtTable, error) {

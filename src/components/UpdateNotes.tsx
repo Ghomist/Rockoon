@@ -173,3 +173,30 @@ export function updateNotesContent(version: string, notes: string) {
   Content.displayName = "UpdateNotesContent";
   return Content;
 }
+
+/** 更新弹窗的内容：更新日志（没有就一句提示）+「跳过此版本」勾选框 */
+export function updateDialogContent(
+  version: string,
+  notes: string | undefined,
+  onSkipChange: (skip: boolean) => void
+) {
+  const Content = () => (
+    <div className="space-y-3">
+      {notes ? (
+        <UpdateNotes version={version} notes={notes} />
+      ) : (
+        <p className="text-sm">{t("updater.available", { version })}</p>
+      )}
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+        <input
+          type="checkbox"
+          className="size-4"
+          onChange={e => onSkipChange(e.target.checked)}
+        />
+        {t("updater.skipVersion")}
+      </label>
+    </div>
+  );
+  Content.displayName = "UpdateDialogContent";
+  return Content;
+}

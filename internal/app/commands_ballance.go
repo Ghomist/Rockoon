@@ -109,11 +109,25 @@ func (a *App) downloadAndInstallBrp(id, url, instancePath, skyLetter string, can
 	}
 	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("rockoon-brp-%s.%s", id, ext))
 
-	resp, err := netcfg.Client().Get(url)
+	tr := newTransfer(cancel)
+	defer tr.close()
+	failTransfer := func(err error) BrpImportCompletePayload {
+		os.Remove(tmp)
+		if tr.cancelled() {
+			return fail("Download cancelled")
+		}
+		return fail(fmt.Sprintf("下载失败：%v", tr.cause(err)))
+	}
+
+	resp, err := tr.get(netcfg.ClientFor(netcfg.Current(), 30*time.Second, 30*time.Second), url, nil)
 	if err != nil {
-		return fail(fmt.Sprintf("BRP download failed: %v", err))
+		return failTransfer(err)
 	}
 	defer resp.Body.Close()
+	// A 404 / 502 page is not a package: say so instead of a cryptic zip error.
+	if err := checkStatus(resp); err != nil {
+		return failTransfer(err)
+	}
 
 	var total uint64
 	if cl := resp.Header.Get("Content-Length"); cl != "" {
@@ -133,27 +147,25 @@ func (a *App) downloadAndInstallBrp(id, url, instancePath, skyLetter string, can
 	for {
 		n, readErr := resp.Body.Read(buf)
 		if n > 0 {
+			tr.touch()
 			if _, wErr := f.Write(buf[:n]); wErr != nil {
 				f.Close()
 				os.Remove(tmp)
-				return fail("Write error")
+				return fail(fmt.Sprintf("写入临时文件失败：%v", wErr))
 			}
 			downloaded += uint64(n)
-			if cancel.Load() {
-				f.Close()
-				os.Remove(tmp)
-				return fail("Download cancelled")
-			}
-			if total > 0 && time.Since(lastEmit) >= 100*time.Millisecond {
-				if a.ctx != nil {
-					wailsRuntime.EventsEmit(a.ctx, "brp-import:progress", BrpImportProgressPayload{
-						ID:         id,
-						Phase:      "downloading",
-						Percent:    downloaded * 100 / total,
-						Downloaded: downloaded,
-						Total:      total,
-					})
+			if time.Since(lastEmit) >= 100*time.Millisecond && a.ctx != nil {
+				var percent uint64
+				if total > 0 {
+					percent = downloaded * 100 / total
 				}
+				wailsRuntime.EventsEmit(a.ctx, "brp-import:progress", BrpImportProgressPayload{
+					ID:         id,
+					Phase:      "downloading",
+					Percent:    percent,
+					Downloaded: downloaded,
+					Total:      total,
+				})
 				lastEmit = time.Now()
 			}
 		}
@@ -162,11 +174,17 @@ func (a *App) downloadAndInstallBrp(id, url, instancePath, skyLetter string, can
 		}
 		if readErr != nil {
 			f.Close()
-			os.Remove(tmp)
-			return fail(fmt.Sprintf("Download error: %v", readErr))
+			return failTransfer(readErr)
 		}
 	}
 	f.Close()
+	if total > 0 && downloaded < total {
+		os.Remove(tmp)
+		return fail(fmt.Sprintf("下载不完整：%d/%d 字节", downloaded, total))
+	}
+	if total == 0 {
+		total = downloaded
+	}
 
 	if a.ctx != nil {
 		wailsRuntime.EventsEmit(a.ctx, "brp-import:progress", BrpImportProgressPayload{

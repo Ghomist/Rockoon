@@ -458,7 +458,12 @@
     "item": "{count} 个{category} → {target}",
     "success": "已导入：{summary}",
     "failed": "以下文件导入失败：{files}",
-    "skipped": "已跳过不支持的文件：{files}"
+    "skipped": "已跳过不支持的文件：{files}",
+    "overwriteTitle": "存在同名文件",
+    "overwriteContent": "以下 {count} 个文件已经存在：{files}。要用拖入的文件覆盖它们吗？",
+    "overwrite": "覆盖",
+    "skipExisting": "跳过这些",
+    "andMore": " 等另外 {count} 个"
   },
   "header": {
     "pleaseLogin": "请登录"
@@ -625,9 +630,10 @@
       "button": "导入"
     },
     "delete": {
-      "message": "确认要删除 {name} 吗？文件将无法找回！",
+      "message": "确认要删除 {name} 吗？它会被移到回收站。",
       "button": "删除",
-      "success": "文件已删除"
+      "success": "已移到回收站",
+      "error": "删除失败"
     },
     "refresh": {
       "success": "刷新成功！"
@@ -1076,7 +1082,11 @@
     "removed": "删除",
     "error": "更新失败，请稍后重试",
     "dismiss": "你可以在设置中检查更新",
-    "restarting": "更新已装好，正在重启启动器…"
+    "restarting": "更新已装好，正在重启启动器…",
+    "skipVersion": "跳过此版本（启动时不再提示）",
+    "skipped": "已跳过 {version}，可在设置中手动检查更新",
+    "tasksRunning": "还有 {count} 个下载任务没有完成，更新完成后启动器会重启并中断它们。",
+    "updateAnyway": "仍然更新"
   },
   "gameData": {
     "levelLabel": "第 {i} 关",
@@ -1369,5 +1379,14 @@
     "viewImage": "查看预览图",
     "prevImage": "上一张",
     "nextImage": "下一张"
+  },
+  "options": {
+    "lockedWhileRunning": "游戏运行中不能修改，退出游戏后再改"
+  },
+  "errorBoundary": {
+    "title": "这个页面出错了",
+    "desc": "可以换个页面继续使用；如果反复出现，请重新加载启动器并反馈下面的错误信息。",
+    "retry": "重试",
+    "reload": "重新加载"
   }
 }

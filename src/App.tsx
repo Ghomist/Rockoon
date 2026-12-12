@@ -9,6 +9,7 @@ import TitleBarControls from "@/components/TitleBarControls";
 import ResourceUpdateGuard from "@/components/ResourceUpdateGuard";
 import VanillaGuard from "@/components/VanillaGuard";
 import AppBackground from "@/components/AppBackground";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import MapEditorHost from "@/components/MapEditorHost";
 import Onboarding from "@/views/Onboarding";
 import { useIncomingLinks } from "@/hooks/useIncomingLinks";
@@ -158,7 +159,10 @@ function MainLayout() {
         </div>
         <AppSidebar collapsed={collapsed} onCollapsedChange={setCollapsed} />
         <main className="relative flex-1 overflow-auto">
-          <AppRoutes />
+          {/* 页面出错只影响这一块：侧边栏还在，换个页面就恢复 */}
+          <ErrorBoundary resetKey={location.pathname}>
+            <AppRoutes />
+          </ErrorBoundary>
           <MapEditorHost active={location.pathname === MAP_EDITOR_ROUTE} />
         </main>
         <PatchUpdateWatcher />

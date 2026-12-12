@@ -30,6 +30,7 @@ import QuickSettings from "@/views/components/QuickSettings";
 import { useT } from "@/i18n";
 import backend from "@/backend";
 import { join } from "@/platform/path";
+import { countMaps, mapsRootOf } from "@/services/mapFiles";
 import { open } from "@/platform/shell";
 import { getExternalLinks } from "@/routers/menu";
 import { message } from "@/utils/ui/feedback";
@@ -104,7 +105,10 @@ export default function Start() {
         return 0;
       }
     };
-    void count("Maps", ["cmo", "nmo"]).then(n => !cancelled && setMapCount(n));
+    // 地图常按作者 / 系列分文件夹放：子文件夹里的也要算上
+    void mapsRootOf(instance.path)
+      .then(countMaps)
+      .then(n => !cancelled && setMapCount(n));
     void count("Mods", ["bmod", "bmodp", "zip"]).then(
       n => !cancelled && setModCount(n)
     );

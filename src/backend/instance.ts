@@ -1,5 +1,6 @@
 import backend from "@/backend";
 import { join } from "@/platform/path";
+import { markOptionsFromDisk } from "@/stores/optionsOrigin";
 
 /** 认成 Ballance 游戏目录要有的文件 / 文件夹 */
 const GAME_FILES = [
@@ -34,6 +35,39 @@ const defaultOptions = (): BallanceOptions => ({
   )
 });
 
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/**
+ * 读 Database.tdb（选项 + 解锁 + 成绩）。
+ * 读不出来时先重试（游戏刚退出、杀毒软件扫描时文件可能暂时被占用）；
+ * 确实坏了才换成默认数据 —— 但先把坏文件另存一份 `.broken-<时间>`，成绩还有救。
+ */
+async function readOptionsSafely(tdbPath: string): Promise<BallanceOptions> {
+  let lastError: unknown;
+  for (const delay of [0, 300, 1000]) {
+    if (delay) await sleep(delay);
+    try {
+      return await backend.readOptions(tdbPath);
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  console.warn(
+    "Database.tdb is unreadable, replacing it with defaults:",
+    lastError
+  );
+  const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  const options = defaultOptions();
+  try {
+    // 备份成功才覆盖：备份不了就只在内存里用默认值，磁盘上的文件不动
+    await backend.copy(tdbPath, `${tdbPath}.broken-${stamp}`);
+    await backend.saveOptions(tdbPath, options);
+  } catch (e) {
+    console.warn("Backing up / resetting the broken Database.tdb failed:", e);
+  }
+  return options;
+}
+
 /** 检查 Ballance 文件夹并返回实例的详细信息 */
 const getInstanceData = async (
   baseFolder: string
@@ -44,14 +78,7 @@ const getInstanceData = async (
 
   const tdbPath = await join(baseFolder, "Database.tdb");
 
-  try {
-    instance.options = await backend.readOptions(tdbPath);
-  } catch {
-    // 写入默认配置
-    console.warn("Failed to read options, writing default options");
-    instance.options = defaultOptions();
-    backend.saveOptions(tdbPath, instance.options);
-  }
+  instance.options = markOptionsFromDisk(await readOptionsSafely(tdbPath));
 
   // Player / BML / BML+ 及版本都读自文件本身（Rust ballance/components.rs）
   const { player, bml, bmlp } = await backend.gameComponents(baseFolder);

@@ -14,6 +14,7 @@ import {
   type LinguistState
 } from "@/services/blinguist";
 import { useAppStore } from "@/stores/app";
+import { editOptions } from "@/stores/options";
 import { usePrefStore } from "@/stores/pref";
 import { message } from "@/utils/ui/feedback";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,6 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-
-// In-place mutate + replace options ref so the store subscription persists.
-const mutateOptions = (mutator: (opts: BallanceOptions) => void): void => {
-  const cur = useAppStore.getState().selectedInstanceData;
-  if (!cur) return;
-  mutator(cur.options);
-  useAppStore.setState({
-    selectedInstanceData: { ...cur, options: { ...cur.options } }
-  });
-};
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -164,9 +155,12 @@ function UnlockLevelsTile({ instance }: { instance: InstanceData }) {
   const allUnlocked = levelLock.length > 0 && levelLock.every(Boolean);
 
   const onUnlockAll = () => {
-    mutateOptions(opts => {
-      opts.levelLock.fill(true);
-    });
+    if (
+      !editOptions(opts => {
+        opts.levelLock.fill(true);
+      })
+    )
+      return;
     message.success(t("gameData.message.unlockAllSuccess"));
   };
 

@@ -50,8 +50,8 @@ export default function ProfileSwitcher() {
     if (id === currentProfile?.id) return;
     const loading = message.loading(t("profile.switching"));
     try {
-      await useProfilesStore.getState().switchProfile(id);
-      message.success(t("profile.switched"));
+      if (await useProfilesStore.getState().switchProfile(id))
+        message.success(t("profile.switched"));
     } catch {
       message.error(t("profile.switchFailed"));
     } finally {
@@ -81,8 +81,8 @@ export default function ProfileSwitcher() {
       positiveText: t("common.dialog.confirm"),
       negativeText: t("common.dialog.cancel"),
       onPositiveClick: async () => {
-        await useProfilesStore.getState().deleteProfile(currentProfile.id);
-        message.success(t("profile.deleted"));
+        if (await useProfilesStore.getState().deleteProfile(currentProfile.id))
+          message.success(t("profile.deleted"));
       }
     });
   };

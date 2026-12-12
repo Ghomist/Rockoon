@@ -121,6 +121,12 @@ function pickGlobalPref(raw: Partial<PreferenceStore>): PreferenceStore {
   if (typeof merged.blenderPath === "string" && merged.blenderPath) {
     out.blenderPath = merged.blenderPath;
   }
+  if (
+    typeof merged.skippedUpdateVersion === "string" &&
+    merged.skippedUpdateVersion
+  ) {
+    out.skippedUpdateVersion = merged.skippedUpdateVersion;
+  }
   return out;
 }
 
@@ -172,10 +178,7 @@ export function schedulePrefSave(): void {
   if (saveTimer !== undefined) {
     window.clearTimeout(saveTimer);
   }
-  saveTimer = window.setTimeout(
-    () => void flushPrefSave(),
-    SAVE_DEBOUNCE_MS
-  );
+  saveTimer = window.setTimeout(() => void flushPrefSave(), SAVE_DEBOUNCE_MS);
 }
 
 export function flushPrefSave(): Promise<void> {
@@ -240,9 +243,15 @@ export const usePrefStore = create<PrefStore>()(
           const tauriRaw = await backend.config.readLegacyTauriPref();
           if (tauriRaw) {
             const parsed: unknown = JSON.parse(tauriRaw);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            if (
+              parsed &&
+              typeof parsed === "object" &&
+              !Array.isArray(parsed)
+            ) {
               legacy = parsed as Record<string, unknown>;
-              console.info("Migrating legacy Tauri 2.x preferences to config.json");
+              console.info(
+                "Migrating legacy Tauri 2.x preferences to config.json"
+              );
             }
           }
         } catch (e) {

@@ -84,8 +84,14 @@ func ReadOptions(path string) (BallanceOptions, error) {
 	return opts, nil
 }
 
+// SaveOptions updates the option, unlock and highscore tables of Database.tdb.
+// The existing file is loaded first so tables Rockoon does not know about (and
+// the table order the game wrote) are kept; only an unreadable file is rebuilt.
 func SaveOptions(path string, opts BallanceOptions) error {
 	db := newTdb(path)
+	if err := db.load(); err != nil {
+		db.tables = nil
+	}
 
 	vol := float32(math.Round(float64(opts.Volume)*100.0) / 100.0)
 

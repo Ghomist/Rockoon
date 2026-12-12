@@ -2,7 +2,11 @@ import backend from "@/backend";
 import { t } from "@/i18n";
 import { importFromUrl } from "@/services/brp";
 import { buildImportQueue, packageIdFromUrl } from "@/services/deepLinkImport";
-import { installedCopiesOf, resourceKey } from "@/services/resourceUpdates";
+import {
+  dependencySatisfied,
+  installedCopiesOf,
+  resourceKey
+} from "@/services/resourceUpdates";
 import { askSkyTarget } from "@/services/sky";
 import { useAppStore } from "@/stores/app";
 import { dialog, message } from "@/utils/ui/feedback";
@@ -93,6 +97,12 @@ export async function installFromHubUrl(
     }
 
     for (const task of queue) {
+      if (
+        task.isDependency &&
+        instancePath &&
+        (await dependencySatisfied(instancePath, task))
+      )
+        continue;
       const outcome = await importFromUrl(task.url, skyLetter, {
         title: task.isDependency ? task.name : name || task.name,
         isDependency: task.isDependency,

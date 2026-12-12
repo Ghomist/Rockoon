@@ -11,7 +11,7 @@ import {
 } from "@/services/resourceUpdates";
 import { LAUNCH_GROUPS, verifyVanilla } from "@/services/vanilla";
 import { ensureWineReady } from "@/services/wine";
-import { flushOptionsSave } from "@/stores";
+import { flushOptionsSave, reloadOptionsFromDisk } from "@/stores/options";
 import { useAppStore } from "@/stores/app";
 import { usePrefStore } from "@/stores/pref";
 import { dialog, message } from "@/utils/ui/feedback";
@@ -120,14 +120,21 @@ export function reportLaunchError(e: unknown): void {
 let launchingPromise: Promise<number | undefined> | null = null;
 
 /**
- * 启动游戏。返回 undefined = 没启动（用户在选择框里选了「不启动」，或者启动出错）。
- * 出错一律弹窗，见 `reportLaunchError`；启动过程中重复调用会复用同一个 promise（防抖）。
+ * 所有启动入口（直接启动、启动地图、深链试玩）共用的闸门：
+ * 正在启动时复用同一个 promise（防连点），游戏已经在跑就提示并不再启动第二个。
+ * 出错一律弹窗，见 `reportLaunchError`。
  */
-export async function launchInstance(
-  options?: LaunchOptions
+function exclusiveLaunch(
+  run: () => Promise<number | undefined>
 ): Promise<number | undefined> {
   if (launchingPromise) return launchingPromise;
-  launchingPromise = doLaunchInstance(options)
+  launchingPromise = (async () => {
+    if (await checkRunningInstance()) {
+      message.warning(t("home.alreadyRunning"));
+      return undefined;
+    }
+    return run();
+  })()
     .catch(e => {
       reportLaunchError(e);
       return undefined;
@@ -136,6 +143,15 @@ export async function launchInstance(
       launchingPromise = null;
     });
   return launchingPromise;
+}
+
+/**
+ * 启动游戏。返回 undefined = 没启动（用户在选择框里选了「不启动」、游戏已在运行，或者启动出错）。
+ */
+export function launchInstance(
+  options?: LaunchOptions
+): Promise<number | undefined> {
+  return exclusiveLaunch(() => doLaunchInstance(options));
 }
 
 /** `launchInstance` 的参数 */
@@ -191,19 +207,17 @@ async function doLaunchInstance(
 
 /** Launch the game with a specific map (passed via env). */
 export async function launchMap(mapAbsolutePath: string): Promise<void> {
-  try {
-    await doLaunchMap(mapAbsolutePath);
-  } catch (e) {
-    reportLaunchError(e);
-  }
+  await exclusiveLaunch(() => doLaunchMap(mapAbsolutePath));
 }
 
 /** Launch the game with a specific map (passed via env). */
-async function doLaunchMap(mapAbsolutePath: string): Promise<void> {
+async function doLaunchMap(
+  mapAbsolutePath: string
+): Promise<number | undefined> {
   const instance = useAppStore.getState().selectedInstanceData;
-  if (!instance) return;
-  if (!(await passResourceUpdateCheck(instance.path))) return;
-  if (!(await ensureWineReady())) return;
+  if (!instance) return undefined;
+  if (!(await passResourceUpdateCheck(instance.path))) return undefined;
+  if (!(await ensureWineReady())) return undefined;
   const cwd = await join(instance.path, "Bin");
   const bin = await join(cwd, "Player.exe");
   const pid = await startGame(cwd, bin, {
@@ -212,13 +226,28 @@ async function doLaunchMap(mapAbsolutePath: string): Promise<void> {
     // 0 = 随机 1~13；由 mod 侧读取并传给 MapLoader
     ROCKOON_LEVEL_SLOT: String(usePrefStore.getState().levelSlot ?? 0)
   });
-  if (pid === undefined) return;
+  if (pid === undefined) return undefined;
   if (usePrefStore.getState().hideWinWhenLaunch) await backend.hideWindow();
   useAppStore.setState({
     runningInstancePid: pid,
     runningInstancePath: instance.path,
     runningInstanceTimestamp: Date.now()
   });
+  return pid;
+}
+
+/** 游戏结束（退出或被结束）：记时长、清状态、重读游戏写下的成绩 */
+async function onGameEnded(): Promise<void> {
+  const app = useAppStore.getState();
+  const path = app.runningInstancePath;
+  await backend.showWindow();
+  app.updateInstanceRunningTime();
+  useAppStore.setState({
+    runningInstancePid: undefined,
+    runningInstancePath: undefined,
+    runningInstanceTimestamp: 0
+  });
+  if (path) await reloadOptionsFromDisk(path);
 }
 
 /** Kill the currently running instance. */
@@ -237,13 +266,7 @@ export async function killInstance(): Promise<void> {
     });
     return;
   }
-  await backend.showWindow();
-  app.updateInstanceRunningTime();
-  useAppStore.setState({
-    runningInstancePid: undefined,
-    runningInstancePath: undefined,
-    runningInstanceTimestamp: 0
-  });
+  await onGameEnded();
 }
 
 /** Returns true if still running, false if exited (clears state on exit). */
@@ -253,13 +276,7 @@ export async function checkRunningInstance(): Promise<boolean> {
 
   const exists = await backend.check(app.runningInstancePid);
   if (!exists) {
-    await backend.showWindow();
-    app.updateInstanceRunningTime();
-    useAppStore.setState({
-      runningInstancePid: undefined,
-      runningInstancePath: undefined,
-      runningInstanceTimestamp: 0
-    });
+    await onGameEnded();
     return false;
   }
   return true;

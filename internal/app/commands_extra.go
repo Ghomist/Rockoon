@@ -36,6 +36,7 @@ func (a *App) HashInstanceResources(instancePath string) []ResourceFile {
 	loader := filepath.Join(instancePath, "ModLoader")
 	a.scanResources(filepath.Join(loader, "Maps"), "map", []string{".nmo", ".cmo"}, true, &out)
 	a.scanResources(filepath.Join(loader, "Mods"), "mod", []string{".bmod", ".bmodp", ".zip"}, false, &out)
+	a.saveHashCache()
 	return out
 }
 
@@ -86,9 +87,10 @@ func (a *App) scanResources(dir, kind string, exts []string, recursive bool, out
 
 func (a *App) cachedSha256(path string, size, modUnix int64) (string, error) {
 	a.hashCacheMu.Lock()
-	if e, ok := a.hashCache[path]; ok && e.size == size && e.modUnix == modUnix {
+	a.loadHashCacheLocked()
+	if e, ok := a.hashCache[path]; ok && e.Size == size && e.ModUnix == modUnix {
 		a.hashCacheMu.Unlock()
-		return e.sha256, nil
+		return e.Sha256, nil
 	}
 	a.hashCacheMu.Unlock()
 
@@ -97,7 +99,8 @@ func (a *App) cachedSha256(path string, size, modUnix int64) (string, error) {
 		return "", err
 	}
 	a.hashCacheMu.Lock()
-	a.hashCache[path] = hashCacheEntry{size: size, modUnix: modUnix, sha256: hash}
+	a.hashCache[path] = hashCacheEntry{Size: size, ModUnix: modUnix, Sha256: hash}
+	a.hashCacheDirty = true
 	a.hashCacheMu.Unlock()
 	return hash, nil
 }

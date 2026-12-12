@@ -1,7 +1,10 @@
 import { listen } from "@/platform/events";
-import { updateNotesContent } from "@/components/UpdateNotes";
+import { updateDialogContent } from "@/components/UpdateNotes";
 import { useDownloadsStore } from "@/stores/downloads";
 import { useCapabilitiesStore } from "@/stores/capabilities";
+import { flushInstanceStateSave } from "@/stores/instanceState";
+import { flushOptionsSave } from "@/stores/options";
+import { flushPrefSave, usePrefStore } from "@/stores/pref";
 import { hubOrigin } from "@/services/hub";
 import { dialog, message } from "@/utils/ui/feedback";
 import { t } from "@/i18n";
@@ -35,6 +38,12 @@ async function checkPortableUpdate(
       if (!options.silent) message.success(t("settings.noUpdate"));
       return;
     }
+    // 用户勾过「跳过此版本」：自动检查不再打扰（设置页手动检查照常提示）
+    if (
+      options.silent &&
+      usePrefStore.getState().skippedUpdateVersion === update.version
+    )
+      return;
 
     // 启动静默检查：先在后台无感预下载并校验好，再通知用户一键重启
     if (options.silent && !update.ready) {
@@ -61,22 +70,45 @@ async function checkPortableUpdate(
 
 function showPortableUpdateDialog(update: PortableUpdate): void {
   let started = false;
-  const content = update.notes
-    ? updateNotesContent(update.version, update.notes)
-    : t("updater.available", { version: update.version });
+  let skip = false;
 
   dialog.info({
     title: t("updater.title"),
-    content,
+    content: updateDialogContent(update.version, update.notes, v => {
+      skip = v;
+    }),
     positiveText: t("updater.updateNow"),
     negativeText: t("updater.later"),
     onPositiveClick: () => {
       started = true;
-      void downloadAndInstallPortable(update);
+      void confirmAndInstall(update);
     },
     onClose: () => {
-      if (!started) message.info(t("updater.dismiss"));
+      if (started) return;
+      if (skip) {
+        usePrefStore.setState({ skippedUpdateVersion: update.version });
+        message.info(t("updater.skipped", { version: update.version }));
+      } else message.info(t("updater.dismiss"));
     }
+  });
+}
+
+/**
+ * 安装完会立刻重启启动器：还有下载任务在跑就先问一句（重启会把它们打断），
+ * 并在重启前把还没落盘的设置、游戏选项写掉。
+ */
+async function confirmAndInstall(update: PortableUpdate): Promise<void> {
+  const busy = useDownloadsStore
+    .getState()
+    .tasks.filter(t => t.status === "running" && t.kind !== "update").length;
+  const go = () => void downloadAndInstallPortable(update);
+  if (busy === 0) return go();
+  dialog.warning({
+    title: t("updater.title"),
+    content: t("updater.tasksRunning", { count: busy }),
+    positiveText: t("updater.updateAnyway"),
+    negativeText: t("common.dialog.cancel"),
+    onPositiveClick: go
   });
 }
 
@@ -105,6 +137,12 @@ async function downloadAndInstallPortable(
   );
 
   try {
+    // 安装成功会直接重启：先把防抖中的写入落盘
+    await Promise.all([
+      flushPrefSave(),
+      flushOptionsSave(),
+      flushInstanceStateSave()
+    ]);
     await backend.portableUpdateInstall(update.version, origin);
     downloads.succeed(id);
   } catch (e) {

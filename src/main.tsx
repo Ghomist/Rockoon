@@ -7,6 +7,7 @@ import { useCapabilitiesStore } from "@/stores/capabilities";
 import { switchLanguage, useI18nStore } from "@/i18n";
 import { checkForUpdate } from "@/services/updater";
 import { registerLoggers } from "@/utils/logger";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 registerLoggers();
 
@@ -26,11 +27,13 @@ if (!rootEl) throw new Error("#app not found");
 const App = lazy(() => import("@/App"));
 
 createRoot(rootEl).render(
-  <MemoryRouter>
-    <Suspense fallback={null}>
-      <App />
-    </Suspense>
-  </MemoryRouter>
+  <ErrorBoundary fullscreen>
+    <MemoryRouter>
+      <Suspense fallback={null}>
+        <App />
+      </Suspense>
+    </MemoryRouter>
+  </ErrorBoundary>
 );
 
 initStores().catch(e => console.error("initStores failed:", e));

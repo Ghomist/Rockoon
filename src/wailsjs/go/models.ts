@@ -621,6 +621,7 @@ export namespace ballance {
 	export class ModConfig {
 	    categories: Record<string, string>;
 	    entries: Record<string, Array<ConfigEntry>>;
+	    order?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ModConfig(source);
@@ -630,6 +631,7 @@ export namespace ballance {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.categories = source["categories"];
 	        this.entries = this.convertValues(source["entries"], Array<ConfigEntry>, true);
+	        this.order = source["order"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

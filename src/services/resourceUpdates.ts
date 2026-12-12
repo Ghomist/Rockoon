@@ -175,6 +175,22 @@ export async function installedCopiesOf(
   );
 }
 
+/**
+ * 依赖已经装好且是最新版：一键安装时跳过它，不再重新下载一遍。
+ * 只认得出地图 / 模组（靠文件 hash 反查）；其它类别、反查超时都按「需要装」处理。
+ */
+export async function dependencySatisfied(
+  instancePath: string,
+  task: { url: string; category?: string }
+): Promise<boolean> {
+  if (!["map", "mod", "bmod", "bmodp"].includes(task.category ?? ""))
+    return false;
+  const id = packageIdFromUrl(task.url);
+  if (id === null) return false;
+  const copies = await installedCopiesOf(instancePath, id);
+  return copies.some(copy => copy.hub.is_latest);
+}
+
 /** 用户还没说过「稍后」的更新：弹窗只提示这些，页面上的更新按钮不受影响 */
 export function unseenUpdates(updates: ResourceUpdate[]): ResourceUpdate[] {
   const seen = useInstanceStateStore.getState().seenResourceUpdates ?? {};
@@ -183,11 +199,13 @@ export function unseenUpdates(updates: ResourceUpdate[]): ResourceUpdate[] {
 
 /** 记下这批新版已经提示过，同一版本不再弹窗 */
 export function dismissResourceUpdates(updates: ResourceUpdate[]): void {
-  useInstanceStateStore.getState().markResourceUpdatesSeen(
-    Object.fromEntries(
-      updates.map(u => [u.hub.package.id, u.hub.latest_version])
-    )
-  );
+  useInstanceStateStore
+    .getState()
+    .markResourceUpdatesSeen(
+      Object.fromEntries(
+        updates.map(u => [u.hub.package.id, u.hub.latest_version])
+      )
+    );
 }
 
 /**

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import backend from "@/backend";
 import { useAppStore } from "@/stores/app";
+import { editOptions } from "@/stores/options";
 import { useT } from "@/i18n";
 import { dialog } from "@/utils/ui/feedback";
 import NFormWrapper, {
@@ -34,17 +35,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-
-// Mutates options in place + replaces options ref so the store subscription
-// (stores/index.ts deep-watches selectedInstanceData.options) persists to tdb.
-const mutateOptions = (mutator: (opts: BallanceOptions) => void): void => {
-  const cur = useAppStore.getState().selectedInstanceData;
-  if (!cur) return;
-  mutator(cur.options);
-  useAppStore.setState({
-    selectedInstanceData: { ...cur, options: { ...cur.options } }
-  });
-};
 
 /** Player.ini 的 Window.X / Y 未设置时的值（INT_MAX） */
 const WINDOW_POS_UNSET = 2147483647;
@@ -160,7 +150,7 @@ export default function GameConfig() {
   const optField = (key: keyof BallanceOptions): Field => ({
     get: () => selectedInstanceData.options[key],
     set: v =>
-      mutateOptions(opts => {
+      editOptions(opts => {
         (opts as any)[key] = v;
       })
   });
@@ -554,155 +544,165 @@ export default function GameConfig() {
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain [will-change:scroll-position]"
         >
           <div className="stagger mx-auto flex w-full max-w-4xl flex-col gap-4 p-5 lg:p-6">
-          {!newPlayer && (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-              <Sparkles className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span className="min-w-0 flex-1 text-muted-foreground">
-                {t("gameConfig.newPlayerRequired")}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate("/patches")}
-              >
-                {t("gameConfig.newPlayerGotoPatches")}
-              </Button>
-            </div>
-          )}
-
-          {newPlayer && (
-            <section id="section-display" data-section className="scroll-mt-4">
-              <FormSection title={t("gameConfig.nav.display")} icon={Monitor}>
-                <NFormWrapper schema={displaySchema} />
-              </FormSection>
-            </section>
-          )}
-
-          <section id="section-audio" data-section className="scroll-mt-4">
-            <FormSection title={t("gameConfig.nav.audio")} icon={Volume2}>
-              <NFormWrapper schema={audioSchema} />
-            </FormSection>
-          </section>
-
-          <section id="section-controls" data-section className="scroll-mt-4">
-            <FormSection title={t("gameConfig.nav.controls")} icon={Gamepad2}>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                {keyBindings.map(k => (
-                  <div key={k.key} className="flex flex-col gap-1.5">
-                    <Label className="text-xs text-muted-foreground">
-                      {k.label}
-                    </Label>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        openKeyChanger(k.label, {
-                          get: () =>
-                            selectedInstanceData.options[
-                              k.key
-                            ] as unknown as number,
-                          set: v =>
-                            mutateOptions(opts => {
-                              (opts as any)[k.key] = v;
-                            })
-                        })
-                      }
-                    >
-                      {getKeyName(
-                        selectedInstanceData.options[k.key] as unknown as number
-                      )}
-                    </Button>
-                  </div>
-                ))}
+            {!newPlayer && (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+                <Sparkles className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="min-w-0 flex-1 text-muted-foreground">
+                  {t("gameConfig.newPlayerRequired")}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("/patches")}
+                >
+                  {t("gameConfig.newPlayerGotoPatches")}
+                </Button>
               </div>
+            )}
 
-              <Separator className="my-4" />
-
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">
-                  {t("gameConfig.inGameOptions.invertCamRotation.label")}
-                </Label>
-                <Switch
-                  checked={!!selectedInstanceData.options.invertCamRotation}
-                  onCheckedChange={v =>
-                    mutateOptions(opts => {
-                      opts.invertCamRotation = v;
-                    })
-                  }
-                />
-              </div>
-            </FormSection>
-          </section>
-
-          <section id="section-gameplay" data-section className="scroll-mt-4">
-            <FormSection title={t("gameConfig.nav.gameplay")} icon={BookOpen}>
-              <NFormWrapper schema={gameplaySchema} />
-              {newPlayer ? (
-                <>
-                  <Separator className="my-4" />
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    {t("gameConfig.newPlayerSectionNote")}
-                  </p>
-                  <NFormWrapper schema={gameplayIniSchema} />
-                </>
-              ) : null}
-            </FormSection>
-          </section>
-
-          {newPlayer && (
-            <section id="section-compat" data-section className="scroll-mt-4">
-              <FormSection title={t("gameConfig.nav.compat")} icon={Wrench}>
-                <NFormWrapper schema={compatSchema} />
-              </FormSection>
-            </section>
-          )}
-
-          {newPlayer && (
-            <section
-              id="section-graphics"
-              data-section
-              className="scroll-mt-4"
-            >
-              <FormSection
-                title={t("gameConfig.nav.graphics")}
-                icon={ImageIcon}
+            {newPlayer && (
+              <section
+                id="section-display"
+                data-section
+                className="scroll-mt-4"
               >
-                <NFormWrapper
-                  schema={graphicsSchema.filter(
-                    item => renderOptions || !item.renderOption
-                  )}
-                />
-              </FormSection>
-            </section>
-          )}
+                <FormSection title={t("gameConfig.nav.display")} icon={Monitor}>
+                  <NFormWrapper schema={displaySchema} />
+                </FormSection>
+              </section>
+            )}
 
-          {newPlayer && renderOptions && (
-            <section
-              id="section-advanced"
-              data-section
-              className="scroll-mt-4"
-            >
-              <FormSection
-                title={t("gameConfig.nav.advanced")}
-                icon={TriangleAlert}
-                badge={t("common.advanced")}
-              >
-                <NFormWrapper schema={advancedSchema} />
+            <section id="section-audio" data-section className="scroll-mt-4">
+              <FormSection title={t("gameConfig.nav.audio")} icon={Volume2}>
+                <NFormWrapper schema={audioSchema} />
               </FormSection>
             </section>
-          )}
 
-          {newPlayer && (
-            <section id="section-startup" data-section className="scroll-mt-4">
-              <FormSection
-                title={t("gameConfig.nav.startup")}
-                icon={Bug}
-                badge={t("common.advanced")}
-              >
-                <NFormWrapper schema={startupSchema} />
+            <section id="section-controls" data-section className="scroll-mt-4">
+              <FormSection title={t("gameConfig.nav.controls")} icon={Gamepad2}>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {keyBindings.map(k => (
+                    <div key={k.key} className="flex flex-col gap-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        {k.label}
+                      </Label>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          openKeyChanger(k.label, {
+                            get: () =>
+                              selectedInstanceData.options[
+                                k.key
+                              ] as unknown as number,
+                            set: v =>
+                              editOptions(opts => {
+                                (opts as any)[k.key] = v;
+                              })
+                          })
+                        }
+                      >
+                        {getKeyName(
+                          selectedInstanceData.options[
+                            k.key
+                          ] as unknown as number
+                        )}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+
+                <Separator className="my-4" />
+
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium">
+                    {t("gameConfig.inGameOptions.invertCamRotation.label")}
+                  </Label>
+                  <Switch
+                    checked={!!selectedInstanceData.options.invertCamRotation}
+                    onCheckedChange={v =>
+                      editOptions(opts => {
+                        opts.invertCamRotation = v;
+                      })
+                    }
+                  />
+                </div>
               </FormSection>
             </section>
-          )}
+
+            <section id="section-gameplay" data-section className="scroll-mt-4">
+              <FormSection title={t("gameConfig.nav.gameplay")} icon={BookOpen}>
+                <NFormWrapper schema={gameplaySchema} />
+                {newPlayer ? (
+                  <>
+                    <Separator className="my-4" />
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      {t("gameConfig.newPlayerSectionNote")}
+                    </p>
+                    <NFormWrapper schema={gameplayIniSchema} />
+                  </>
+                ) : null}
+              </FormSection>
+            </section>
+
+            {newPlayer && (
+              <section id="section-compat" data-section className="scroll-mt-4">
+                <FormSection title={t("gameConfig.nav.compat")} icon={Wrench}>
+                  <NFormWrapper schema={compatSchema} />
+                </FormSection>
+              </section>
+            )}
+
+            {newPlayer && (
+              <section
+                id="section-graphics"
+                data-section
+                className="scroll-mt-4"
+              >
+                <FormSection
+                  title={t("gameConfig.nav.graphics")}
+                  icon={ImageIcon}
+                >
+                  <NFormWrapper
+                    schema={graphicsSchema.filter(
+                      item => renderOptions || !item.renderOption
+                    )}
+                  />
+                </FormSection>
+              </section>
+            )}
+
+            {newPlayer && renderOptions && (
+              <section
+                id="section-advanced"
+                data-section
+                className="scroll-mt-4"
+              >
+                <FormSection
+                  title={t("gameConfig.nav.advanced")}
+                  icon={TriangleAlert}
+                  badge={t("common.advanced")}
+                >
+                  <NFormWrapper schema={advancedSchema} />
+                </FormSection>
+              </section>
+            )}
+
+            {newPlayer && (
+              <section
+                id="section-startup"
+                data-section
+                className="scroll-mt-4"
+              >
+                <FormSection
+                  title={t("gameConfig.nav.startup")}
+                  icon={Bug}
+                  badge={t("common.advanced")}
+                >
+                  <NFormWrapper schema={startupSchema} />
+                </FormSection>
+              </section>
+            )}
           </div>
         </div>
       </div>

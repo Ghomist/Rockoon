@@ -16,7 +16,7 @@ import (
 
 // AppVersionString can be overridden at build time via:
 // -ldflags "-X rockoon/internal/app.AppVersionString=..."
-var AppVersionString = "3.0.2"
+var AppVersionString = "3.1.0"
 
 type App struct {
 	ctx           context.Context
@@ -31,14 +31,16 @@ type App struct {
 	gameCancelMu sync.Mutex
 	gameCancels  map[string]*atomic.Bool
 
-	hashCacheMu sync.Mutex
-	hashCache   map[string]hashCacheEntry
+	hashCacheMu     sync.Mutex
+	hashCache       map[string]hashCacheEntry
+	hashCacheLoaded bool
+	hashCacheDirty  bool
 }
 
 type hashCacheEntry struct {
-	size    int64
-	modUnix int64
-	sha256  string
+	Size    int64  `json:"size"`
+	ModUnix int64  `json:"mod"`
+	Sha256  string `json:"sha256"`
 }
 
 func NewApp(startupArgs []string) *App {

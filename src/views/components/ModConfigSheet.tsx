@@ -30,6 +30,17 @@ import { Switch } from "@/components/ui/switch";
 export const modNameOf = (fileName: string) =>
   fileName.replace(/\.(cfg|ini)$/i, "");
 
+/** 按文件里的顺序列出分类（老数据没有 order 时退回对象键顺序） */
+const orderedCategories = (config: ModConfig) => {
+  const keys = config.order?.length
+    ? [
+        ...config.order.filter(k => k in config.entries),
+        ...Object.keys(config.entries).filter(k => !config.order!.includes(k))
+      ]
+    : Object.keys(config.entries);
+  return keys.map(k => [k, config.entries[k]] as const);
+};
+
 interface Props {
   instancePath: string;
   /** ModLoader/Configs 下的文件名；null = 关闭 */
@@ -179,7 +190,7 @@ export default function ModConfigSheet({ instancePath, file, onClose }: Props) {
             </div>
           )}
           {config &&
-            Object.entries(config.entries).map(([category, entries]) => (
+            orderedCategories(config).map(([category, entries]) => (
               <section
                 key={category}
                 className="mb-4 overflow-hidden rounded-xl border bg-card"

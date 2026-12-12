@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"rockoon/internal/fsutil"
 	"strings"
 )
 
@@ -69,6 +71,14 @@ func (a *App) ReadLauncherConfig() (string, error) {
 			return "", nil
 		}
 		return "", err
+	}
+	if len(strings.TrimSpace(string(data))) > 0 && !json.Valid(data) {
+		// Corrupt (e.g. truncated by a crash): keep it aside instead of letting
+		// the defaults silently overwrite the user's settings.
+		if moved := fsutil.PreserveCorrupt(path); moved != "" {
+			log.Printf("launcher config.json is corrupt, moved to %s", moved)
+		}
+		return "", nil
 	}
 	return string(data), nil
 }

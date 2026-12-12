@@ -129,3 +129,7 @@ func platformBbpKeyword() string {
 func platformExtraLogs() []GameLogSource {
 	return nil
 }
+
+func platformTrash(path string) error {
+	return win32.MoveToRecycleBin(path)
+}

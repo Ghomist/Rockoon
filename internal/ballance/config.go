@@ -3,7 +3,10 @@ package ballance
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+
+	"rockoon/internal/fsutil"
 )
 
 type ConfigEntry struct {
@@ -16,6 +19,42 @@ type ConfigEntry struct {
 type ModConfig struct {
 	Categories map[string]string        `json:"categories"`
 	Entries    map[string][]ConfigEntry `json:"entries"`
+	// Order lists categories as they appear in the file (JSON objects have no order).
+	Order []string `json:"order,omitempty"`
+}
+
+// splitLines splits text into lines and reports the line ending it used, so a
+// rewrite keeps CRLF files CRLF.
+func splitLines(data []byte) ([]string, string) {
+	text := string(data)
+	eol := "\n"
+	if strings.Contains(text, "\r\n") {
+		eol = "\r\n"
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+	}
+	return strings.Split(text, "\n"), eol
+}
+
+// writeIfChanged writes atomically, skipping the write when nothing changed
+// (profile switches rewrite every config; most of them are identical).
+func writeIfChanged(path string, data []byte) error {
+	if old, err := os.ReadFile(path); err == nil && string(old) == string(data) {
+		return nil
+	}
+	return fsutil.WriteFileAtomic(path, data, 0o644)
+}
+
+// ── Player.ini ─────────────────────────────────────────────
+
+func iniSection(line string) (string, bool) {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "[") {
+		return "", false
+	}
+	if end := strings.Index(t, "]"); end > 0 {
+		return strings.TrimSpace(t[1:end]), true
+	}
+	return "", false
 }
 
 func ReadLaunchConfig(path string) (map[string]map[string]string, error) {
@@ -23,40 +62,130 @@ func ReadLaunchConfig(path string) (map[string]map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	lines, _ := splitLines(data)
 	configMap := make(map[string]map[string]string)
-	currentCategory := ""
-	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	var current map[string]string
 	for _, line := range lines {
-		if strings.HasPrefix(line, "[") && len(line) >= 2 {
-			end := strings.Index(line, "]")
-			if end > 1 {
-				currentCategory = strings.TrimSpace(line[1:end])
-			} else {
-				currentCategory = strings.TrimSpace(line[1 : len(line)-1])
+		if name, ok := iniSection(line); ok {
+			if configMap[name] == nil {
+				configMap[name] = make(map[string]string)
 			}
-			if _, ok := configMap[currentCategory]; !ok {
-				configMap[currentCategory] = make(map[string]string)
-			}
-		} else if idx := strings.IndexByte(line, '='); idx != -1 {
-			if cat, ok := configMap[currentCategory]; ok {
-				key := strings.TrimSpace(line[:idx])
-				val := strings.TrimSpace(line[idx+1:])
-				cat[key] = val
-			}
+			current = configMap[name]
+			continue
+		}
+		t := strings.TrimSpace(line)
+		if current == nil || t == "" || t[0] == ';' || t[0] == '#' {
+			continue
+		}
+		if idx := strings.IndexByte(t, '='); idx != -1 {
+			current[strings.TrimSpace(t[:idx])] = strings.TrimSpace(t[idx+1:])
 		}
 	}
 	return configMap, nil
 }
 
+// SaveLaunchConfig updates Player.ini in place: changed values are replaced on
+// their own line, comments / order / unknown lines stay as they are, and keys
+// the file does not have yet are appended to their section.
 func SaveLaunchConfig(path string, cfg map[string]map[string]string) error {
-	var b strings.Builder
-	for category, items := range cfg {
-		fmt.Fprintf(&b, "[%s]\n", category)
-		for k, v := range items {
-			fmt.Fprintf(&b, "%s=%s\n", k, v)
+	var lines []string
+	eol := "\r\n" // Player.ini is a Windows file
+	if data, err := os.ReadFile(path); err == nil {
+		lines, eol = splitLines(data)
+		if len(lines) > 0 && lines[len(lines)-1] == "" {
+			lines = lines[:len(lines)-1]
 		}
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+
+	written := make(map[string]map[string]bool)
+	// sectionEnd[name] = index after the last key line of that section
+	sectionEnd := make(map[string]int)
+	var order []string
+	section := ""
+	for i, line := range lines {
+		if name, ok := iniSection(line); ok {
+			section = name
+			if _, seen := sectionEnd[name]; !seen {
+				order = append(order, name)
+			}
+			sectionEnd[name] = i + 1
+			continue
+		}
+		t := strings.TrimSpace(line)
+		idx := strings.IndexByte(t, '=')
+		if section == "" || idx == -1 || t[0] == ';' || t[0] == '#' {
+			continue
+		}
+		sectionEnd[section] = i + 1
+		key := strings.TrimSpace(t[:idx])
+		val, ok := cfg[section][key]
+		if !ok {
+			continue
+		}
+		if written[section] == nil {
+			written[section] = make(map[string]bool)
+		}
+		written[section][key] = true
+		if strings.TrimSpace(t[idx+1:]) != val {
+			lines[i] = key + "=" + val
+		}
+	}
+
+	// Keys missing from the file, grouped per section, inserted after the
+	// section's last key (back to front so earlier indices stay valid).
+	type insert struct {
+		at    int
+		lines []string
+	}
+	var inserts []insert
+	var newSections []string
+	names := make([]string, 0, len(cfg))
+	for name := range cfg {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		var add []string
+		keys := make([]string, 0, len(cfg[name]))
+		for k := range cfg[name] {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if !written[name][k] {
+				add = append(add, k+"="+cfg[name][k])
+			}
+		}
+		if at, ok := sectionEnd[name]; ok {
+			if len(add) > 0 {
+				inserts = append(inserts, insert{at, add})
+			}
+		} else {
+			newSections = append(newSections, "["+name+"]")
+			newSections = append(newSections, add...)
+		}
+	}
+	sort.Slice(inserts, func(i, j int) bool { return inserts[i].at > inserts[j].at })
+	for _, ins := range inserts {
+		lines = append(lines[:ins.at], append(ins.lines, lines[ins.at:]...)...)
+	}
+	lines = append(lines, newSections...)
+	return writeIfChanged(path, []byte(strings.Join(lines, eol)+eol))
+}
+
+// ── BML / BML+ mod configs (ModLoader/Configs/*.cfg) ──────
+
+// modEntry parses `<type> <name> <value…>`; the value may be empty or contain
+// spaces (string entries).
+func modEntry(line string) (datatype, name, value string, ok bool) {
+	parts := strings.SplitN(strings.TrimSpace(line), " ", 3)
+	if len(parts) < 2 || len(parts[0]) != 1 {
+		return "", "", "", false
+	}
+	if len(parts) == 3 {
+		value = parts[2]
+	}
+	return parts[0], parts[1], value, true
 }
 
 func ReadModConfig(path string) (ModConfig, error) {
@@ -68,58 +197,117 @@ func ReadModConfig(path string) (ModConfig, error) {
 		Categories: make(map[string]string),
 		Entries:    make(map[string][]ConfigEntry),
 	}
-	rawLines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
-	if len(rawLines) <= 1 {
-		return cfg, nil
-	}
-	lines := rawLines[1:]
+	lines, _ := splitLines(data)
 	currentCategory := ""
-	currentDescription := ""
+	inCategory := false
+	description := ""
 	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
+		t := strings.TrimSpace(line)
+		switch {
+		case t == "":
 			continue
-		}
-		if strings.HasSuffix(line, "{") {
-			currentCategory = strings.TrimSpace(strings.TrimSuffix(line, "{"))
-			cfg.Categories[currentCategory] = currentDescription
-			cfg.Entries[currentCategory] = []ConfigEntry{}
-			continue
-		}
-		if strings.HasPrefix(line, "}") {
-			currentCategory = ""
-			continue
-		}
-		if strings.HasPrefix(line, "#") {
-			currentDescription = strings.TrimSpace(strings.TrimPrefix(line, "#"))
-			continue
-		}
-		parts := strings.Split(line, " ")
-		if len(parts) != 3 {
-			continue
-		}
-		if entries, ok := cfg.Entries[currentCategory]; ok {
-			cfg.Entries[currentCategory] = append(entries, ConfigEntry{
-				Name:        strings.TrimSpace(parts[1]),
-				Description: currentDescription,
-				Datatype:    strings.TrimSpace(parts[0]),
-				Value:       strings.TrimSpace(parts[2]),
-			})
+		case strings.HasPrefix(t, "#"):
+			description = strings.TrimSpace(strings.TrimPrefix(t, "#"))
+		case strings.HasSuffix(t, "{"):
+			currentCategory = strings.TrimSpace(strings.TrimSuffix(t, "{"))
+			inCategory = true
+			if _, seen := cfg.Entries[currentCategory]; !seen {
+				cfg.Order = append(cfg.Order, currentCategory)
+				cfg.Entries[currentCategory] = []ConfigEntry{}
+			}
+			cfg.Categories[currentCategory] = description
+			description = ""
+		case strings.HasPrefix(t, "}"):
+			inCategory = false
+			description = ""
+		case inCategory:
+			if dt, name, value, ok := modEntry(t); ok {
+				cfg.Entries[currentCategory] = append(cfg.Entries[currentCategory], ConfigEntry{
+					Name: name, Description: description, Datatype: dt, Value: value,
+				})
+			}
+			description = ""
 		}
 	}
 	return cfg, nil
 }
 
+// SaveModConfig writes cfg back. An existing file is patched in place — only
+// the values of known entries change, so header, comments, order and anything
+// this parser does not understand survive. Without a file a fresh one in BML's
+// layout is generated.
 func SaveModConfig(path string, cfg ModConfig) error {
-	var b strings.Builder
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		return writeIfChanged(path, []byte(renderModConfig(cfg)))
+	}
+
+	values := make(map[string]map[string]string)
 	for cat, entries := range cfg.Entries {
-		if desc, ok := cfg.Categories[cat]; ok {
-			fmt.Fprintf(&b, "# %s\n%s {\n\n", desc, cat)
-			for _, e := range entries {
-				fmt.Fprintf(&b, "\t# %s\n\t%s %s %s\n\n", e.Description, e.Datatype, e.Name, e.Value)
-			}
-			b.WriteString("}\n\n")
+		values[cat] = make(map[string]string, len(entries))
+		for _, e := range entries {
+			values[cat][e.Name] = e.Value
 		}
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+
+	lines, eol := splitLines(data)
+	currentCategory := ""
+	inCategory := false
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		switch {
+		case t == "" || strings.HasPrefix(t, "#"):
+		case strings.HasSuffix(t, "{"):
+			currentCategory = strings.TrimSpace(strings.TrimSuffix(t, "{"))
+			inCategory = true
+		case strings.HasPrefix(t, "}"):
+			inCategory = false
+		case inCategory:
+			dt, name, value, ok := modEntry(t)
+			if !ok {
+				continue
+			}
+			next, known := values[currentCategory][name]
+			if !known || next == value {
+				continue
+			}
+			indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			lines[i] = strings.TrimRight(fmt.Sprintf("%s%s %s %s", indent, dt, name, next), " ")
+		}
+	}
+	return writeIfChanged(path, []byte(strings.Join(lines, eol)))
+}
+
+func renderModConfig(cfg ModConfig) string {
+	order := append([]string(nil), cfg.Order...)
+	listed := make(map[string]bool, len(order))
+	for _, c := range order {
+		listed[c] = true
+	}
+	var rest []string
+	for c := range cfg.Entries {
+		if !listed[c] {
+			rest = append(rest, c)
+		}
+	}
+	sort.Strings(rest)
+	order = append(order, rest...)
+
+	var b strings.Builder
+	b.WriteString("# Configuration File\n\n")
+	for _, cat := range order {
+		entries, ok := cfg.Entries[cat]
+		if !ok {
+			continue
+		}
+		fmt.Fprintf(&b, "# %s\n%s {\n\n", cfg.Categories[cat], cat)
+		for _, e := range entries {
+			fmt.Fprintf(&b, "\t# %s\n\t%s %s %s\n\n", e.Description, e.Datatype, e.Name, e.Value)
+		}
+		b.WriteString("}\n\n")
+	}
+	return b.String()
 }
