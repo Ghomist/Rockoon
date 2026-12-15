@@ -20,6 +20,7 @@ const Start = page(() => import("@/views/Start"));
 const GameConfig = page(() => import("@/views/GameConfig"));
 const GameData = page(() => import("@/views/GameData"));
 const GameLogs = page(() => import("@/views/GameLogs"));
+const Recording = page(() => import("@/views/Recording"));
 const Hub = page(() => import("@/views/Hub"));
 const ResourcesMaps = page(() => import("@/views/ResourcesMaps"));
 const ResourcesMods = page(() => import("@/views/ResourcesMods"));
@@ -116,6 +117,12 @@ export const getMenuItems = (): SidebarItem[] => [
     route: "/logs",
     icon: "scroll-text",
     view: GameLogs
+  },
+  {
+    label: t("menu.recording"),
+    route: "/recording",
+    icon: "video",
+    view: Recording
   },
   { section: t("menu.section.resources") },
   // 用资源站接口做的内置页面，不是嵌网页

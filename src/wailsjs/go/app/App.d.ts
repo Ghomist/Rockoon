@@ -4,6 +4,7 @@ import {app} from '../models';
 import {http} from '../models';
 import {win32} from '../models';
 import {ballance} from '../models';
+import {recording} from '../models';
 import {netcfg} from '../models';
 
 export function AnalyzeSkyboxFiles(arg1:string):Promise<app.SkyboxAnalysisResult>;
@@ -28,6 +29,8 @@ export function CancelBrpImport(arg1:string):Promise<void>;
 
 export function CancelGameInstall(arg1:string):Promise<void>;
 
+export function CancelRecordingExport(arg1:string):Promise<void>;
+
 export function Capabilities():Promise<app.Capabilities>;
 
 export function CenterWindow():Promise<void>;
@@ -37,6 +40,8 @@ export function Check(arg1:number):Promise<boolean>;
 export function CleanupOldExe():Promise<void>;
 
 export function ClearGameLog(arg1:string):Promise<void>;
+
+export function ClearRecordingRing(arg1:string):Promise<void>;
 
 export function ConvertTexture(arg1:string):Promise<string>;
 
@@ -140,6 +145,20 @@ export function ReadOptions(arg1:string):Promise<ballance.BallanceOptions>;
 
 export function ReadTextFile(arg1:string):Promise<string>;
 
+export function RecordingList(arg1:string):Promise<Array<recording.RecordingFile>>;
+
+export function RecordingMicDevices():Promise<Array<win32.AudioDevice>>;
+
+export function RecordingMicLevel():Promise<number>;
+
+export function RecordingMicTestStart(arg1:string):Promise<void>;
+
+export function RecordingMicTestStop():Promise<void>;
+
+export function RecordingRingInfo(arg1:string):Promise<recording.RingInfo>;
+
+export function RecordingStorageInfo(arg1:string,arg2:number,arg3:boolean,arg4:number):Promise<app.RecordingStorage>;
+
 export function RemoveDir(arg1:string):Promise<void>;
 
 export function Rename(arg1:string,arg2:string):Promise<void>;
@@ -169,6 +188,8 @@ export function StartBrpImport(arg1:string,arg2:string,arg3:string):Promise<stri
 export function StartGameInstall(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function StartPatchInstall(arg1:string,arg2:string,arg3:boolean):Promise<string>;
+
+export function StartRecordingExport(arg1:string,arg2:number,arg3:number):Promise<string>;
 
 export function TestNetworkConfig(arg1:netcfg.NetworkConfig,arg2:string):Promise<netcfg.NetworkTestResult>;
 

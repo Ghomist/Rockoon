@@ -6,6 +6,11 @@
 
 #include "FramePacer.h"
 #include "MapLoader.h"
+#include "rec/Recorder.h"
+
+#include <deque>
+#include <memory>
+#include <mutex>
 
 #define ENV_PREFIX "ROCKOON_"
 
@@ -25,6 +30,7 @@ public:
 	virtual void OnRender(CK_RENDER_FLAGS flags) override;
 	virtual void OnPostStartMenu() override;
 	virtual void OnPostExitLevel() override;
+	virtual void OnModifyConfig(const char* category, const char* key, IProperty* prop) override;
 
 private:
 	inline static const wchar_t* E_MOTD = L"ROCKOON_MOTD";
@@ -46,9 +52,40 @@ private:
 
 	bml::MapLoader m_MapLoader;
 	rockoon::FramePacer m_Pacer;
-};
 
-extern "C" __declspec(dllexport) IMod* BMLEntry(IBML* bml) {
-	return new RockoonIO(bml);
-}
-extern "C" __declspec(dllexport) void BMLExit(IMod* mod) { delete mod; }
+	// ── 游戏录制（设置在 Recording 分类下，启动器「游戏录制」页改的也是这些） ──
+	void InitRecordingConfig();
+	rec::RecorderSettings ReadRecordingSettings();
+	rec::Mode RecordingMode();
+	HWND GameWindow();
+	void ApplyRecordingMode();
+	void DrawRecIndicator();
+	/** 热键的修饰键（Ctrl / Shift / Alt）是否正好是设置的那几个 */
+	bool RecModifiersMatch();
+	/** toGame = false：只写日志（卸载时游戏界面已经没了） */
+	void FlushRecorderMessages(bool toGame = true);
+
+	std::unique_ptr<rec::Recorder> m_Recorder;
+	std::mutex m_RecMsgLock;
+	std::deque<std::pair<rec::LogLevel, std::string>> m_RecMsgs;
+	bool m_MenuReached = false;
+	/** 回放模式本次已经尝试启动过（失败了不每帧重试；改了设置再试） */
+	bool m_ReplayTried = false;
+
+	struct RecProps {
+		IProperty* mode = nullptr;
+		IProperty* key = nullptr;
+		IProperty* modifiers = nullptr;
+		IProperty* indicator = nullptr;
+		IProperty* width = nullptr;
+		IProperty* height = nullptr;
+		IProperty* fps = nullptr;
+		IProperty* bitrate = nullptr;
+		IProperty* gameAudio = nullptr;
+		IProperty* mic = nullptr;
+		IProperty* micVolume = nullptr;
+		IProperty* micDevice = nullptr;
+		IProperty* outputDir = nullptr;
+		IProperty* replayMinutes = nullptr;
+	} m_Rec;
+};

@@ -46,6 +46,10 @@ export function CancelGameInstall(arg1) {
   return window['go']['app']['App']['CancelGameInstall'](arg1);
 }
 
+export function CancelRecordingExport(arg1) {
+  return window['go']['app']['App']['CancelRecordingExport'](arg1);
+}
+
 export function Capabilities() {
   return window['go']['app']['App']['Capabilities']();
 }
@@ -64,6 +68,10 @@ export function CleanupOldExe() {
 
 export function ClearGameLog(arg1) {
   return window['go']['app']['App']['ClearGameLog'](arg1);
+}
+
+export function ClearRecordingRing(arg1) {
+  return window['go']['app']['App']['ClearRecordingRing'](arg1);
 }
 
 export function ConvertTexture(arg1) {
@@ -270,6 +278,34 @@ export function ReadTextFile(arg1) {
   return window['go']['app']['App']['ReadTextFile'](arg1);
 }
 
+export function RecordingList(arg1) {
+  return window['go']['app']['App']['RecordingList'](arg1);
+}
+
+export function RecordingMicDevices() {
+  return window['go']['app']['App']['RecordingMicDevices']();
+}
+
+export function RecordingMicLevel() {
+  return window['go']['app']['App']['RecordingMicLevel']();
+}
+
+export function RecordingMicTestStart(arg1) {
+  return window['go']['app']['App']['RecordingMicTestStart'](arg1);
+}
+
+export function RecordingMicTestStop() {
+  return window['go']['app']['App']['RecordingMicTestStop']();
+}
+
+export function RecordingRingInfo(arg1) {
+  return window['go']['app']['App']['RecordingRingInfo'](arg1);
+}
+
+export function RecordingStorageInfo(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['RecordingStorageInfo'](arg1, arg2, arg3, arg4);
+}
+
 export function RemoveDir(arg1) {
   return window['go']['app']['App']['RemoveDir'](arg1);
 }
@@ -328,6 +364,10 @@ export function StartGameInstall(arg1, arg2, arg3) {
 
 export function StartPatchInstall(arg1, arg2, arg3) {
   return window['go']['app']['App']['StartPatchInstall'](arg1, arg2, arg3);
+}
+
+export function StartRecordingExport(arg1, arg2, arg3) {
+  return window['go']['app']['App']['StartRecordingExport'](arg1, arg2, arg3);
 }
 
 export function TestNetworkConfig(arg1, arg2) {

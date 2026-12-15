@@ -165,3 +165,48 @@ func TestInstallBrpKeepsDisabledState(t *testing.T) {
 		t.Fatalf("disabled map not updated: %q", b)
 	}
 }
+
+// Entries / categories the file doesn't have yet are added in BML's layout,
+// without touching what is already there.
+func TestModConfigAppendsMissingEntries(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "BallanceTAS.cfg")
+	if err := os.WriteFile(p, []byte(sampleCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ReadModConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Entries["TAS"] = append(cfg.Entries["TAS"], ConfigEntry{Name: "Speed", Description: "Speed", Datatype: "F", Value: "1"})
+	cfg.Categories["Recording"] = "Game recording"
+	cfg.Order = append(cfg.Order, "Recording")
+	cfg.Entries["Recording"] = []ConfigEntry{
+		{Name: "Mode", Description: "Mode", Datatype: "I", Value: "2"},
+		{Name: "OutputDir", Description: "Folder", Datatype: "S", Value: ""},
+	}
+	if err := SaveModConfig(p, cfg); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	want := strings.Replace(sampleCfg, "}\r\n", "\t# Speed\r\n\tF Speed 1\r\n\r\n}\r\n", 1) +
+		"# Game recording\r\nRecording {\r\n\r\n\t# Mode\r\n\tI Mode 2\r\n\r\n\t# Folder\r\n\tS OutputDir\r\n\r\n}\r\n"
+	want = strings.Replace(want, "}\r\n\r\n# Game", "}\r\n\r\n# Game", 1)
+	if string(b) != want {
+		t.Fatalf("got\n%q\nwant\n%q", b, want)
+	}
+
+	// reading it back sees every entry; saving again changes nothing
+	again, err := ReadModConfig(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again.Entries["Recording"]) != 2 || len(again.Entries["TAS"]) != 4 {
+		t.Fatalf("read back: %+v", again.Entries)
+	}
+	if err := SaveModConfig(p, again); err != nil {
+		t.Fatal(err)
+	}
+	if b2, _ := os.ReadFile(p); string(b2) != string(b) {
+		t.Fatalf("second save changed the file:\n%q", b2)
+	}
+}

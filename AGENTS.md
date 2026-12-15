@@ -204,6 +204,33 @@ Communication flow: `React component → store / service → src/backend wrapper
   （导入编码为空时补 cp1252 / gbk，否则 BBP 拒绝导入）。
 - 最新 BBP（v4.4）要求 Blender ≥ 4.5；上游只发 windows-amd64 / macos-arm64 / linux-amd64 三个包。
 
+## 游戏录制（`/recording`）
+
+录制在**游戏进程里**由内置模组 RockoonIO 完成（`src-bmodp/src/rec/`，`RecordingHooks.cpp` 接到 mod 生命周期），启动器只读它写下的文件。
+
+- **设置跟实例走**：就是 `<实例>/ModLoader/Configs/RockoonIO.cfg` 的 `Recording` 分类（游戏里 BML+ 模组设置改的也是它）。
+  字段 / 默认值在 `RecordingHooks.cpp` 的 `InitRecordingConfig` 与 `services/recording.ts` 的 `FIELDS` 两处，**改一处要改另一处**。
+  页面自动保存，游戏运行时只读（BML+ 退出时整份覆盖）。文件里缺的项由 `SaveModConfig` 按 BML 格式补上。
+- **模式**：`Mode` 0 关 / 1 按键启停（`ToggleKey` + `ToggleModifiers` 位掩码 1 Ctrl / 2 Shift / 4 Alt，须完全一致才触发，默认 F9；
+  右上角 ImGui 画 REC，会入镜）/ 2 自动回放（进主菜单后自动开始）。`MicDevice` 是 WASAPI 端点 ID（空 = 默认），
+  录制页用 Go `internal/win32/audio_windows.go`（手写 COM 调 WASAPI）列设备、测电平，ID 与模组里 `GetDevice` 通用。
+- **保存位置**：`OutputDir` 空 = `<游戏根目录>/.rockoon/recordings`，相对路径以游戏根目录为基准（模组 `ReadRecordingSettings` 与 `services/recording.ts` 的 `resolveOutputDir` 两处一致）。
+- **链路**：WGC 抓顶层窗口 → 裁成客户区 → D3D11 视频处理器缩放（等比留黑边）转 NV12 → MF H.264（优先同一显卡的硬件 MFT，
+  否则系统软件编码器）；音频 = 进程回环（只录游戏，Win10 2004+）+ 麦克风，按录制时钟混音 → AAC。
+  封装是分片 MP4（`Mp4Mux`，每个 GOP ≈ 2 秒一片，崩了也能播；正常停止时回填 `mehd` 时长）。
+  全屏也能录（靠系统的全屏优化走合成）；3 秒没有画面会在游戏里提示。
+- **音画同步（别退回去）**：视频先启动，**第一帧画面到了才定录制起点**，音频用同一个起点，两条轨都从 0 开始
+  （以前音频先开、视频晚 300 ms 起步，不少播放器忽略初始偏移，听起来音频整体延迟）。音频按 WASAPI 包的 QPC 时间戳摆放，
+  不按到达时间；视频时间戳按 WGC `SystemRelativeTime` 估计的帧龄往前校正。`Mp4Mux` 等音频追上切点才切分片，
+  每片音视频覆盖同一时段；Go 导出时所有轨减去**同一个**时间（`commonShift`）。MF AAC 编码器自己补偿了前置延迟
+  （实测 2 个采样，`tests/aac_priming.cpp`），不要再加编辑列表。
+- **系统组件全部延迟加载**（CMake `/DELAYLOAD`），开始录制前 `rec::RuntimeAvailable()` 检查；老系统 / Wine 上 mod 照常加载，只是录不了。
+  不要给录屏代码加普通导入的新 API（`SetThreadDescription` 之类用 `GetProcAddress`）。
+- **回放缓冲**：`<输出目录>/.replay/replay.ring` 一次性预分配（`CapacityFor` = 码率 × 时长 × 1.2，C++ / Go 两份公式一致），
+  之后只循环覆盖；按时间窗和空间双重淘汰；跨游戏会话保留，容量变了才重建。格式写在 `rec/Sinks.h` 顶部，
+  Go 侧 `internal/recording` 读同一格式（`ring.go`）并按时间段导出（`export.go`：初始化段 + 选中分片，重写 `tfdt` / `mfhd`，每次会话一个文件）。
+- 页面：`views/Recording.tsx`；导出进度在 `stores/recording.ts`，事件 `recording-export:progress` / `complete`。
+
 ## Downloads (所有下载都走一条路)
 
 - 中枢：`src/stores/downloads.ts`；界面：`src/views/Downloads.tsx`（菜单项在「启动器设置」上面）。

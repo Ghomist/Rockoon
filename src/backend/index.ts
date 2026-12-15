@@ -58,6 +58,64 @@ export type PortableUpdate = {
   ready?: boolean;
 };
 
+export type RecordingFile = {
+  name: string;
+  path: string;
+  size: number;
+  /** Unix ms */
+  modTime: number;
+  /** 0 = 读不出（正在录 / 录制中途游戏崩了） */
+  durationMs: number;
+};
+
+export type RecordingSession = {
+  id: number;
+  startMs: number;
+  endMs: number;
+  fragments: number;
+  bytes: number;
+  hasInit: boolean;
+};
+
+export type RecordingRingInfo = {
+  exists: boolean;
+  path: string;
+  fileSize: number;
+  capacity: number;
+  used: number;
+  windowMs: number;
+  startMs: number;
+  endMs: number;
+  sessions: RecordingSession[];
+};
+
+export type AudioDevice = {
+  id: string;
+  name: string;
+  /** 系统默认录音设备 */
+  default: boolean;
+};
+
+export type RecordingStorage = {
+  bufferSize: number;
+  /** -1 = 读不出 */
+  diskFree: number;
+};
+
+export type RecordingExportProgress = {
+  id: string;
+  done: number;
+  total: number;
+};
+
+export type RecordingExportComplete = {
+  id: string;
+  success: boolean;
+  files: string[] | null;
+  skipped: number;
+  error?: string;
+};
+
 export type PortableUpdateProgress = {
   downloaded: number;
   total: number;
@@ -331,6 +389,42 @@ const network = {
     ) as unknown as Promise<NetworkTestResult>
 };
 
+/** 游戏录制页：录制在游戏里由 RockoonIO 完成，这里只读它写下的文件 */
+const recording = {
+  list: (outputDir: string) =>
+    WailsApp.RecordingList(outputDir) as unknown as Promise<RecordingFile[]>,
+  ringInfo: (outputDir: string) =>
+    WailsApp.RecordingRingInfo(
+      outputDir
+    ) as unknown as Promise<RecordingRingInfo>,
+  storage: (
+    outputDir: string,
+    videoKbps: number,
+    audio: boolean,
+    minutes: number
+  ) =>
+    WailsApp.RecordingStorageInfo(
+      outputDir,
+      videoKbps,
+      audio,
+      minutes
+    ) as unknown as Promise<RecordingStorage>,
+  clearRing: (outputDir: string) =>
+    WailsApp.ClearRecordingRing(outputDir) as unknown as Promise<undefined>,
+  startExport: (outputDir: string, startMs: number, endMs: number) =>
+    WailsApp.StartRecordingExport(outputDir, startMs, endMs),
+  cancelExport: (id: string) =>
+    WailsApp.CancelRecordingExport(id) as unknown as Promise<undefined>,
+  micDevices: () =>
+    WailsApp.RecordingMicDevices() as unknown as Promise<AudioDevice[]>,
+  /** 打开麦克风并开始测电平（id 为空 = 系统默认）；5 秒没人读电平会自己关掉 */
+  micTestStart: (id: string) =>
+    WailsApp.RecordingMicTestStart(id) as unknown as Promise<undefined>,
+  micLevel: () => WailsApp.RecordingMicLevel(),
+  micTestStop: () =>
+    WailsApp.RecordingMicTestStop() as unknown as Promise<undefined>
+};
+
 export default {
   ...common,
   ...ballanceApi,
@@ -343,5 +437,6 @@ export default {
   vanilla,
   network,
   wine,
-  logs
+  logs,
+  recording
 };

@@ -128,7 +128,8 @@
       "tools": "Tools",
       "app": "More"
     },
-    "hub": "Resource Hub"
+    "hub": "Resource Hub",
+    "recording": "Game Recording"
   },
   "tas": {
     "dirMissing": "Folder not found: {dir}",
@@ -681,7 +682,8 @@
     "key": {
       "changeKeyTip": "Press the keyboard or click a virtual keyboard key below to change key binding",
       "changeKeyTitle": "Change key binding",
-      "unavailableKey": "This key is not available in Ballance"
+      "unavailableKey": "This key is not available in Ballance",
+      "comboTip": "Click Ctrl / Shift / Alt to toggle modifiers, then click the main key, or just press the combination on your keyboard (e.g. Ctrl + F9)"
     },
     "transfer": {
       "size": "{downloaded} / {total}",
@@ -1388,5 +1390,95 @@
     "desc": "You can switch to another page and keep going. If it keeps happening, reload the launcher and report the error below.",
     "retry": "Try again",
     "reload": "Reload"
+  },
+  "recording": {
+    "refresh": "Refresh",
+    "openFolder": "Open recordings folder",
+    "saveFailed": "Failed to save recording settings: {reason}",
+    "needBmlp": "Recording is done in game by Rockoon's built-in RockoonIO mod, which needs BML+.",
+    "gotoPatches": "Go to Patches",
+    "runningLocked": "The game is running, so recording settings are locked (the game overwrites the config file when it exits). You can also change them in game under BML+'s mod settings.",
+    "minutes": "{n} min",
+    "hours": "{n} h",
+    "mode": {
+      "title": "Recording mode",
+      "description": "Recording runs inside the game process, captures the game window and encodes on the GPU, so it barely affects the frame rate. Windowed, borderless and fullscreen all work (fullscreen relies on Windows' fullscreen optimizations; if they are turned off in the game executable's properties, no picture is captured).",
+      "name0": "Off",
+      "desc0": "Don't record.",
+      "name1": "Hotkey",
+      "desc1": "Press the hotkey in game to start recording and again to stop. Each take is saved as an MP4 file.",
+      "name2": "Replay buffer",
+      "desc2": "Records the whole time the game runs and keeps only the latest stretch. Export clips from here when needed.",
+      "status0": "Recording is off",
+      "status1": "Hotkey start / stop",
+      "status2": "Replay buffer"
+    },
+    "manual": {
+      "key": "Start / stop hotkey",
+      "keyHint": "Press it in game to start or stop recording. Ctrl / Shift / Alt combinations are supported and must match exactly.",
+      "indicator": "Show REC indicator",
+      "indicatorHint": "Shows REC and the elapsed time in the top-right corner while recording. The indicator appears in the video."
+    },
+    "replay": {
+      "title": "Replay buffer",
+      "length": "Keep the latest",
+      "lengthHint": "Allocates {size} of disk space up front ({free} free)",
+      "lowSpace": "Not enough free disk space for the replay buffer. Shorten it, lower the bitrate or pick another folder.",
+      "explain": "The buffer file is allocated once, sized from the length and bitrate, the first time recording starts. After that the oldest footage is overwritten in place, so the disk isn't asked for space again and again. The buffer survives game restarts. Changing the bitrate, audio or length reallocates it and clears what was there.",
+      "summary": "{duration} buffered, using {used} of {size}",
+      "empty": "The replay buffer is empty. Turn on the replay buffer and start the game to begin recording.",
+      "lastMinutes": "Last {n} min",
+      "export": "Export selection",
+      "exportHint": "Clips are cut in roughly 2-second pieces, so start and end can be off by up to 2 seconds. A selection spanning several game sessions is exported as one file per session.",
+      "exported": "Exported {count} file(s)",
+      "exportSkipped": "{count} piece(s) were overwritten during the export and skipped",
+      "exportFailed": "Export failed: {reason}",
+      "clear": "Clear buffer",
+      "clearTitle": "Clear replay buffer",
+      "clearMessage": "The replay buffer file will be deleted and its footage can't be recovered. Space is allocated again the next time the game starts with the replay buffer on.",
+      "cleared": "Replay buffer cleared"
+    },
+    "video": {
+      "title": "Video",
+      "resolution": "Resolution",
+      "resolutionHint": "If the aspect ratio differs from the game window, the picture is scaled to fit with black bars.",
+      "followWindow": "Match game window",
+      "custom": "Custom",
+      "customSize": "Custom resolution",
+      "fps": "Frame rate",
+      "bitrate": "Bitrate",
+      "bitrateHint": "12 to 20 Mbps is recommended for 1080p at 60 FPS. Higher bitrates look better and make bigger files."
+    },
+    "audio": {
+      "title": "Audio",
+      "game": "Record game audio",
+      "gameHint": "Captures only the game's own sound; other apps aren't recorded (Windows 10 2004 or later).",
+      "mic": "Record microphone",
+      "micVolume": "Microphone volume",
+      "micDevice": "Recording device",
+      "micDefault": "System default ({name})",
+      "micMissing": "Selected device not connected (the system default will be used)",
+      "micTest": "Test microphone",
+      "micTestStop": "Stop test",
+      "micListening": "Listening. Say something into the microphone…",
+      "micHeard": "Sound detected. The microphone works.",
+      "micSilent": "No sound detected. Check that the right device is selected and not muted, or raise the microphone volume."
+    },
+    "output": {
+      "title": "Save location",
+      "change": "Browse…",
+      "reset": "Reset to default",
+      "hint": "Leave empty to save to {default} in the game folder. Relative paths start at the current game folder; any absolute path works too.",
+      "resolved": "Actual location: "
+    },
+    "files": {
+      "title": "Recordings",
+      "empty": "No recordings yet.",
+      "unknownDuration": "Unknown length",
+      "play": "Play",
+      "reveal": "Show in folder",
+      "delete": "Delete",
+      "deleteMessage": "Move \"{name}\" to the Recycle Bin?"
+    }
   }
 }

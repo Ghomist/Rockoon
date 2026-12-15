@@ -256,6 +256,8 @@ func SaveModConfig(path string, cfg ModConfig) error {
 	lines, eol := splitLines(data)
 	currentCategory := ""
 	inCategory := false
+	seen := make(map[string]map[string]bool)
+	closeLine := make(map[string]int) // category → index of its closing "}"
 	for i, line := range lines {
 		t := strings.TrimSpace(line)
 		switch {
@@ -263,13 +265,20 @@ func SaveModConfig(path string, cfg ModConfig) error {
 		case strings.HasSuffix(t, "{"):
 			currentCategory = strings.TrimSpace(strings.TrimSuffix(t, "{"))
 			inCategory = true
+			if seen[currentCategory] == nil {
+				seen[currentCategory] = make(map[string]bool)
+			}
 		case strings.HasPrefix(t, "}"):
+			if inCategory {
+				closeLine[currentCategory] = i
+			}
 			inCategory = false
 		case inCategory:
 			dt, name, value, ok := modEntry(t)
 			if !ok {
 				continue
 			}
+			seen[currentCategory][name] = true
 			next, known := values[currentCategory][name]
 			if !known || next == value {
 				continue
@@ -278,7 +287,68 @@ func SaveModConfig(path string, cfg ModConfig) error {
 			lines[i] = strings.TrimRight(fmt.Sprintf("%s%s %s %s", indent, dt, name, next), " ")
 		}
 	}
+
+	// Entries the file doesn't have yet (the launcher may write a mod's
+	// settings before that mod version ever ran) are added in BML's layout:
+	// inside their category when it exists, otherwise as a new category.
+	type insert struct {
+		at    int
+		lines []string
+	}
+	var inserts []insert
+	var appended []string
+	for _, cat := range categoryOrder(cfg) {
+		var add []string
+		for _, e := range cfg.Entries[cat] {
+			if seen[cat][e.Name] {
+				continue
+			}
+			add = append(add, "\t# "+e.Description,
+				strings.TrimRight(fmt.Sprintf("\t%s %s %s", e.Datatype, e.Name, e.Value), " "), "")
+		}
+		if len(add) == 0 {
+			continue
+		}
+		if at, ok := closeLine[cat]; ok {
+			inserts = append(inserts, insert{at, add})
+		} else if seen[cat] == nil {
+			appended = append(appended, "# "+cfg.Categories[cat], cat+" {", "")
+			appended = append(appended, add...)
+			appended = append(appended, "}", "")
+		}
+	}
+	sort.Slice(inserts, func(i, j int) bool { return inserts[i].at > inserts[j].at })
+	for _, ins := range inserts {
+		lines = append(lines[:ins.at], append(ins.lines, lines[ins.at:]...)...)
+	}
+	if len(appended) > 0 {
+		for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+			lines = lines[:len(lines)-1]
+		}
+		lines = append(lines, "")
+		lines = append(lines, appended...)
+	}
 	return writeIfChanged(path, []byte(strings.Join(lines, eol)))
+}
+
+// categoryOrder lists cfg's categories: cfg.Order first, then the rest sorted.
+func categoryOrder(cfg ModConfig) []string {
+	order := make([]string, 0, len(cfg.Entries))
+	listed := make(map[string]bool, len(cfg.Order))
+	for _, c := range cfg.Order {
+		if _, ok := cfg.Entries[c]; ok && !listed[c] {
+			order = append(order, c)
+			listed[c] = true
+		}
+	}
+	var rest []string
+	for c := range cfg.Entries {
+		if !listed[c] {
+			rest = append(rest, c)
+		}
+	}
+	sort.Strings(rest)
+	return append(order, rest...)
 }
 
 func renderModConfig(cfg ModConfig) string {

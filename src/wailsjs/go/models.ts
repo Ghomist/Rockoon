@@ -218,6 +218,20 @@ export namespace app {
 	        this.ready = source["ready"];
 	    }
 	}
+	export class RecordingStorage {
+	    bufferSize: number;
+	    diskFree: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordingStorage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bufferSize = source["bufferSize"];
+	        this.diskFree = source["diskFree"];
+	    }
+	}
 	export class ResourceFile {
 	    path: string;
 	    kind: string;
@@ -700,8 +714,117 @@ export namespace netcfg {
 
 }
 
+export namespace recording {
+	
+	export class RecordingFile {
+	    name: string;
+	    path: string;
+	    size: number;
+	    modTime: number;
+	    durationMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordingFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.modTime = source["modTime"];
+	        this.durationMs = source["durationMs"];
+	    }
+	}
+	export class Session {
+	    id: number;
+	    startMs: number;
+	    endMs: number;
+	    fragments: number;
+	    bytes: number;
+	    hasInit: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Session(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.startMs = source["startMs"];
+	        this.endMs = source["endMs"];
+	        this.fragments = source["fragments"];
+	        this.bytes = source["bytes"];
+	        this.hasInit = source["hasInit"];
+	    }
+	}
+	export class RingInfo {
+	    exists: boolean;
+	    path: string;
+	    fileSize: number;
+	    capacity: number;
+	    used: number;
+	    windowMs: number;
+	    startMs: number;
+	    endMs: number;
+	    sessions: Session[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RingInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.exists = source["exists"];
+	        this.path = source["path"];
+	        this.fileSize = source["fileSize"];
+	        this.capacity = source["capacity"];
+	        this.used = source["used"];
+	        this.windowMs = source["windowMs"];
+	        this.startMs = source["startMs"];
+	        this.endMs = source["endMs"];
+	        this.sessions = this.convertValues(source["sessions"], Session);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace win32 {
 	
+	export class AudioDevice {
+	    id: string;
+	    name: string;
+	    default: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AudioDevice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.default = source["default"];
+	    }
+	}
 	export class Resolution {
 	    width: number;
 	    height: number;

@@ -128,7 +128,8 @@
       "tools": "工具",
       "app": "更多"
     },
-    "hub": "资源站"
+    "hub": "资源站",
+    "recording": "游戏录制"
   },
   "tas": {
     "dirMissing": "目录不存在：{dir}",
@@ -842,7 +843,8 @@
     "key": {
       "changeKeyTitle": "更改按键绑定",
       "changeKeyTip": "按下键盘或单击下方的虚拟键盘按键以更改按键绑定",
-      "unavailableKey": "该按键在 Ballance 中不可用"
+      "unavailableKey": "该按键在 Ballance 中不可用",
+      "comboTip": "可先点选 Ctrl / Shift / Alt 作为修饰键，再点击主键；也可以直接在键盘上按下组合键（如 Ctrl + F9）"
     },
     "transfer": {
       "size": "{downloaded} / {total}",
@@ -1388,5 +1390,95 @@
     "desc": "可以换个页面继续使用；如果反复出现，请重新加载启动器并反馈下面的错误信息。",
     "retry": "重试",
     "reload": "重新加载"
+  },
+  "recording": {
+    "refresh": "刷新",
+    "openFolder": "打开录像文件夹",
+    "saveFailed": "保存录制设置失败：{reason}",
+    "needBmlp": "录制由启动器内置的 RockoonIO 模组在游戏里完成，需要先安装 BML+。",
+    "gotoPatches": "去补丁页",
+    "runningLocked": "游戏运行中，录制设置暂时不能修改（游戏退出时会覆盖配置文件）。游戏里也可以在 BML+ 的模组设置中调整。",
+    "minutes": "{n} 分钟",
+    "hours": "{n} 小时",
+    "mode": {
+      "title": "录制方式",
+      "description": "录制在游戏进程内进行，直接取游戏窗口的画面并用显卡硬件编码，对帧率几乎没有影响。窗口化、无边框和全屏均可录制（全屏依赖系统的「全屏优化」，若在游戏程序属性里关闭了该项则录不到画面）。",
+      "name0": "关闭",
+      "desc0": "不录制。",
+      "name1": "按键启停",
+      "desc1": "在游戏里按热键开始录制，再按一次停止，每段保存为一个 MP4 文件。",
+      "name2": "自动回放",
+      "desc2": "游戏运行期间一直录制，只保留最近一段时间，需要时在这里导出。",
+      "status0": "未开启录制",
+      "status1": "按键启停",
+      "status2": "自动回放"
+    },
+    "manual": {
+      "key": "开始 / 停止热键",
+      "keyHint": "游戏里按下即可开始或停止录制；支持 Ctrl / Shift / Alt 组合键，按键须完全一致才会触发。",
+      "indicator": "显示 REC 标记",
+      "indicatorHint": "录制时在画面右上角显示 REC 与已录时长；该标记会出现在录像中。"
+    },
+    "replay": {
+      "title": "回放缓冲",
+      "length": "保留时长",
+      "lengthHint": "将预先占用 {size} 磁盘空间（剩余 {free}）",
+      "lowSpace": "磁盘剩余空间不足以分配回放缓冲，请缩短保留时长、降低码率或更换保存位置。",
+      "explain": "首次开始录制时按保留时长和码率一次性分配缓冲文件，之后只在其中循环覆盖最早的内容，不会反复申请磁盘空间。缓冲内容在游戏重启后仍会保留；修改码率、音频或保留时长后会重新分配，原有内容将被清空。",
+      "summary": "已缓存 {duration}，占用 {used} / {size}",
+      "empty": "回放缓冲为空。开启自动回放后启动游戏即开始录制。",
+      "lastMinutes": "最近 {n} 分钟",
+      "export": "导出所选时段",
+      "exportHint": "按约 2 秒的片段导出，起止时间可能有 2 秒内的偏差。跨越多次游戏会话时，每次会话导出为一个文件。",
+      "exported": "已导出 {count} 个文件",
+      "exportSkipped": "{count} 个片段在导出过程中已被覆盖，已跳过",
+      "exportFailed": "导出失败：{reason}",
+      "clear": "清空缓冲",
+      "clearTitle": "清空回放缓冲",
+      "clearMessage": "将删除回放缓冲文件，已缓存的内容无法恢复。下次以自动回放模式启动游戏时会重新分配空间。",
+      "cleared": "已清空回放缓冲"
+    },
+    "video": {
+      "title": "画面",
+      "resolution": "分辨率",
+      "resolutionHint": "与游戏窗口比例不同时，画面等比缩放并补黑边。",
+      "followWindow": "跟随游戏窗口",
+      "custom": "自定义",
+      "customSize": "自定义分辨率",
+      "fps": "帧率",
+      "bitrate": "码率",
+      "bitrateHint": "1080p 60 FPS 建议 12 ~ 20 Mbps；码率越高画质越好，文件也越大。"
+    },
+    "audio": {
+      "title": "声音",
+      "game": "录制游戏声音",
+      "gameHint": "只录游戏本身的声音，其他程序的声音不会录入（需要 Windows 10 2004 或更新版本）。",
+      "mic": "录制麦克风",
+      "micVolume": "麦克风音量",
+      "micDevice": "录音设备",
+      "micDefault": "系统默认（{name}）",
+      "micMissing": "已选设备未连接（将使用系统默认设备）",
+      "micTest": "检测麦克风",
+      "micTestStop": "停止检测",
+      "micListening": "正在检测，请对着麦克风说话…",
+      "micHeard": "已检测到声音，麦克风工作正常。",
+      "micSilent": "没有检测到声音，请检查录音设备是否选对、是否被静音，或调高麦克风音量。"
+    },
+    "output": {
+      "title": "保存位置",
+      "change": "浏览…",
+      "reset": "恢复默认",
+      "hint": "留空时保存到游戏根目录下的 {default}。填写相对路径时以当前游戏的根目录为基准，也可以填写或选择任意绝对路径。",
+      "resolved": "实际位置："
+    },
+    "files": {
+      "title": "录像",
+      "empty": "还没有录像。",
+      "unknownDuration": "时长未知",
+      "play": "播放",
+      "reveal": "在文件夹中显示",
+      "delete": "删除",
+      "deleteMessage": "将「{name}」移到回收站？"
+    }
   }
 }

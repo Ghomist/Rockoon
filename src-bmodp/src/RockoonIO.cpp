@@ -3,8 +3,13 @@
 
 #include "RockoonIO.h"
 
-inline static const char* FormatRockoonMessage(std::string str) {
-	return ("\x1b[32m[Rockoon] " + str + "\x1b[0m").c_str();
+extern "C" __declspec(dllexport) IMod* BMLEntry(IBML* bml) {
+	return new RockoonIO(bml);
+}
+extern "C" __declspec(dllexport) void BMLExit(IMod* mod) { delete mod; }
+
+static std::string FormatRockoonMessage(const std::string& str, const char* color = "\x1b[32m") {
+	return std::string(color) + "[Rockoon] " + str + "\x1b[0m";
 }
 
 static std::string WString2String(const std::wstring& ws) {
@@ -17,10 +22,16 @@ static std::string WString2String(const std::wstring& ws) {
 
 void RockoonIO::OnLoad()
 {
+	InitRecordingConfig();
+	m_Recorder = std::make_unique<rec::Recorder>([this](rec::LogLevel level, const std::string& msg) {
+		std::lock_guard lk(m_RecMsgLock);
+		m_RecMsgs.emplace_back(level, msg);
+	});
+
 	auto motd = this->GetRockoonEnv(this->E_MOTD);
 	if (!motd.empty())
 	{
-		m_BML->SendIngameMessage(FormatRockoonMessage(WString2String(motd)));
+		m_BML->SendIngameMessage(FormatRockoonMessage(WString2String(motd)).c_str());
 	}
 
 	// 只有 TAS 编辑器启动的游戏才限速；普通启动完全不受影响
@@ -40,11 +51,25 @@ void RockoonIO::OnLoad()
 
 void RockoonIO::OnUnload()
 {
+	// 先把录制收尾（最后一个分片写盘），游戏退出也不丢尾巴
+	if (m_Recorder)
+	{
+		m_Recorder->StopAndWait();
+		FlushRecorderMessages(false);
+		m_Recorder.reset();
+	}
 	m_Pacer.Shutdown();
 }
 
 void RockoonIO::OnProcess()
 {
+	if (m_Recorder)
+	{
+		FlushRecorderMessages();
+		ApplyRecordingMode();
+		DrawRecIndicator();
+	}
+
 	if (m_EditorHosted)
 		KeepCursorVisibleWhenInactive();
 
@@ -73,6 +98,9 @@ void RockoonIO::OnRender(CK_RENDER_FLAGS flags)
 
 void RockoonIO::OnPostStartMenu()
 {
+	// 回放模式要等游戏窗口出来再开（OnProcess 里看到这个标记就启动）
+	m_MenuReached = true;
+
 	auto startup_map = this->GetRockoonEnv(this->E_STARTUP);
 	if (!startup_map.empty())
 	{
@@ -85,15 +113,15 @@ void RockoonIO::OnPostStartMenu()
 			catch (...) { level_slot = 0; }
 		}
 
-		m_BML->SendIngameMessage(FormatRockoonMessage("Starting: " + WString2String(startup_map)));
+		m_BML->SendIngameMessage(FormatRockoonMessage("Starting: " + WString2String(startup_map)).c_str());
 		m_BML->AddTimer(50.0f, [this, startup_map, level_slot]()
 			{
 				m_MapLoader.Init(m_BML->GetCKContext());
 				auto result = m_MapLoader.Load(startup_map, level_slot);
 				if (result.success)
-					m_BML->SendIngameMessage(FormatRockoonMessage(result.message));
+					m_BML->SendIngameMessage(FormatRockoonMessage(result.message).c_str());
 				else
-					m_BML->SendIngameMessage(FormatRockoonMessage("Failed: " + result.message));
+					m_BML->SendIngameMessage(FormatRockoonMessage("Failed: " + result.message).c_str());
 			});
 	}
 }
