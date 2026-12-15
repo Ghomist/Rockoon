@@ -218,6 +218,22 @@ export namespace app {
 	        this.ready = source["ready"];
 	    }
 	}
+	export class RecordingPreview {
+	    url: string;
+	    startMs: number;
+	    durationMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordingPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.startMs = source["startMs"];
+	        this.durationMs = source["durationMs"];
+	    }
+	}
 	export class RecordingStorage {
 	    bufferSize: number;
 	    diskFree: number;

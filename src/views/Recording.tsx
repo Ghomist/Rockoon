@@ -57,6 +57,7 @@ import FormSection from "@/views/components/FormSection";
 import PageHeader from "@/views/components/PageHeader";
 import { IconAction } from "@/views/components/ResourceToolbar";
 import MicTest from "@/views/components/MicTest";
+import ReplayEditor, { formatDuration } from "@/views/components/ReplayEditor";
 import VirtualKeyboard, {
   comboParts
 } from "@/views/components/VirtualKeyboard";
@@ -81,28 +82,6 @@ import { Switch } from "@/components/ui/switch";
 
 const REPLAY_PRESETS = [15, 30, 60, 120, 180, 240];
 const QUICK_EXPORT_MINUTES = [1, 5, 10, 30];
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-/** 时长 → 1:02:03 / 02:03 */
-const formatDuration = (ms: number) => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h > 0
-    ? `${h}:${pad2(m)}:${pad2(s % 60)}`
-    : `${pad2(m)}:${pad2(s % 60)}`;
-};
-
-/** 时间点：今天只显示时分秒，否则带上日期 */
-const formatClock = (ms: number) => {
-  const d = new Date(ms);
-  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-  const today = new Date();
-  return d.toDateString() === today.toDateString()
-    ? time
-    : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
-};
 
 function Row({
   label,
@@ -864,57 +843,16 @@ export default function Recording() {
             >
               {ring?.exists && span > 0 && range ? (
                 <div className="flex flex-col gap-3">
-                  {/* 时间轴：每段是一次游戏会话 */}
-                  <div className="relative h-7 overflow-hidden rounded-md bg-muted/60">
-                    {ring.sessions.map(s => (
-                      <div
-                        key={s.id}
-                        title={`${formatClock(s.startMs)} – ${formatClock(s.endMs)}`}
-                        className={cn(
-                          "absolute inset-y-0 rounded-sm",
-                          s.hasInit ? "bg-primary/35" : "bg-muted-foreground/25"
-                        )}
-                        style={{
-                          left: `${((s.startMs - ring.startMs) / span) * 100}%`,
-                          width: `${Math.max(0.3, ((s.endMs - s.startMs) / span) * 100)}%`
-                        }}
-                      />
-                    ))}
-                    <div
-                      className="absolute inset-y-0 border-x-2 border-primary bg-primary/20"
-                      style={{
-                        left: `${((range[0] - ring.startMs) / span) * 100}%`,
-                        width: `${((range[1] - range[0]) / span) * 100}%`
-                      }}
-                    />
-                  </div>
-                  <Slider
-                    min={0}
-                    max={Math.ceil(span / 1000)}
-                    step={1}
-                    value={[
-                      Math.round((range[0] - ring.startMs) / 1000),
-                      Math.round((range[1] - ring.startMs) / 1000)
-                    ]}
-                    onValueChange={([a, b]) => {
+                  <ReplayEditor
+                    ring={ring}
+                    outputDir={outputDir}
+                    range={range}
+                    running={running}
+                    onRangeChange={r => {
                       rangeTouched.current = true;
-                      setRange([
-                        ring.startMs + a * 1000,
-                        Math.min(ring.endMs, ring.startMs + b * 1000)
-                      ]);
+                      setRange(r);
                     }}
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                    <span>
-                      {formatClock(range[0])} → {formatClock(range[1])}
-                      <span className="ml-2 text-foreground">
-                        ({formatDuration(selectedMs)})
-                      </span>
-                    </span>
-                    <span>
-                      {formatClock(ring.startMs)} – {formatClock(ring.endMs)}
-                    </span>
-                  </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {QUICK_EXPORT_MINUTES.map(m => (

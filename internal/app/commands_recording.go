@@ -2,9 +2,15 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -67,7 +73,92 @@ func (a *App) RecordingStorageInfo(outputDir string, videoKbps int, audio bool, 
 
 // ClearRecordingRing deletes the replay buffer (the page refuses while the game runs).
 func (a *App) ClearRecordingRing(outputDir string) error {
+	closePreviews() // 预览开着缓冲文件，Windows 上删不掉
 	return recording.ClearRing(outputDir)
+}
+
+// ── 回放预览 ───────────────────────────────────────────────
+// 把回放缓冲里的一次会话拼成虚拟 MP4，由 127.0.0.1 上的小 HTTP 服务按 Range 提供给页面的 <video>。
+// 地址里带随机 token；只留最近几个预览，旧的关掉（释放缓冲文件句柄）。
+
+type RecordingPreview struct {
+	URL        string `json:"url"`
+	StartMs    int64  `json:"startMs"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+var previews struct {
+	sync.Mutex
+	base  string
+	items map[string]*recording.Preview
+	order []string
+}
+
+func previewServer() (string, error) {
+	if previews.base != "" {
+		return previews.base, nil
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", fmt.Errorf("启动预览服务失败: %w", err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/preview/", func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/preview/"), ".mp4")
+		previews.Lock()
+		p := previews.items[token]
+		previews.Unlock()
+		if p == nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeContent(w, r, "", time.Time{}, io.NewSectionReader(p, 0, p.Size()))
+	})
+	go func() { _ = http.Serve(ln, mux) }()
+	previews.base = "http://" + ln.Addr().String()
+	previews.items = map[string]*recording.Preview{}
+	return previews.base, nil
+}
+
+func closePreviews() {
+	previews.Lock()
+	defer previews.Unlock()
+	for _, p := range previews.items {
+		p.Close()
+	}
+	previews.items = map[string]*recording.Preview{}
+	previews.order = nil
+}
+
+// RecordingPreview opens one session of the replay buffer for playback in the page.
+func (a *App) RecordingPreview(outputDir string, session int64) (RecordingPreview, error) {
+	p, err := recording.OpenPreview(outputDir, session)
+	if err != nil {
+		return RecordingPreview{}, err
+	}
+	previews.Lock()
+	defer previews.Unlock()
+	base, err := previewServer()
+	if err != nil {
+		p.Close()
+		return RecordingPreview{}, err
+	}
+	var raw [12]byte
+	_, _ = rand.Read(raw[:])
+	token := hex.EncodeToString(raw[:])
+	previews.items[token] = p
+	previews.order = append(previews.order, token)
+	for len(previews.order) > 3 {
+		old := previews.order[0]
+		previews.order = previews.order[1:]
+		if q := previews.items[old]; q != nil {
+			q.Close()
+			delete(previews.items, old)
+		}
+	}
+	return RecordingPreview{URL: base + "/preview/" + token + ".mp4", StartMs: p.StartMs, DurationMs: p.DurMs}, nil
 }
 
 // StartRecordingExport exports [startMs, endMs) of the replay buffer to MP4 in

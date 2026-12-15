@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -292,5 +293,59 @@ func TestTrackTimescales(t *testing.T) {
 	got := trackTimescales(init)
 	if got[1] != 90000 || got[2] != 48000 {
 		t.Fatalf("timescales = %v", got)
+	}
+}
+
+func TestPreviewVirtualFile(t *testing.T) {
+	r := newTestRing(t, 1<<20)
+	r.session(7)
+	for i := 0; i < 3; i++ {
+		r.append(7, 50_000+int64(i)*2000, 2000, testFragment(uint32(i+1), 900_000+uint64(i)*180000, 480_000+uint64(i)*96000))
+	}
+	p, err := OpenPreview(r.dir, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if p.StartMs != 50_000 || p.DurMs != 6000 {
+		t.Fatalf("start %d dur %d", p.StartMs, p.DurMs)
+	}
+
+	// read the whole virtual file in odd-sized chunks, as a player would
+	all := make([]byte, 0, p.Size())
+	buf := make([]byte, 37)
+	for off := int64(0); off < p.Size(); {
+		n, err := p.ReadAt(buf, off)
+		all = append(all, buf[:n]...)
+		off += int64(n)
+		if err != nil && off < p.Size() {
+			t.Fatal(err)
+		}
+	}
+	top := boxes(all, 0, len(all))
+	var types []string
+	for _, b := range top {
+		types = append(types, b.typ)
+	}
+	want := "ftyp moov sidx moof mdat moof mdat moof mdat"
+	if got := strings.Join(types, " "); got != want {
+		t.Fatalf("layout %q, want %q", got, want)
+	}
+	// sidx: 3 references whose sizes match each moof+mdat pair
+	sidx := top[2]
+	if binary.BigEndian.Uint16(all[sidx.payload+22:]) != 3 {
+		t.Fatal("reference_count")
+	}
+	for i := 0; i < 3; i++ {
+		ref := all[sidx.payload+24+12*i:]
+		size := int(binary.BigEndian.Uint32(ref) & 0x7FFFFFFF)
+		frag := top[3+2*i].end - top[3+2*i].start + top[4+2*i].end - top[4+2*i].start
+		if size != frag {
+			t.Fatalf("ref %d size %d, fragment %d", i, size, frag)
+		}
+	}
+	// fragments are rebased: the first starts at 0 on both tracks
+	if ft := fragmentTimes(all[top[3].start:top[4].end]); ft[1] != 0 || ft[2] != 0 {
+		t.Fatalf("first fragment times %v", ft)
 	}
 }

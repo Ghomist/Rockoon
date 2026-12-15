@@ -155,6 +155,8 @@ export function RecordingMicTestStart(arg1:string):Promise<void>;
 
 export function RecordingMicTestStop():Promise<void>;
 
+export function RecordingPreview(arg1:string,arg2:number):Promise<app.RecordingPreview>;
+
 export function RecordingRingInfo(arg1:string):Promise<recording.RingInfo>;
 
 export function RecordingStorageInfo(arg1:string,arg2:number,arg3:boolean,arg4:number):Promise<app.RecordingStorage>;

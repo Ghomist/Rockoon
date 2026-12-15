@@ -298,6 +298,10 @@ export function RecordingMicTestStop() {
   return window['go']['app']['App']['RecordingMicTestStop']();
 }
 
+export function RecordingPreview(arg1, arg2) {
+  return window['go']['app']['App']['RecordingPreview'](arg1, arg2);
+}
+
 export function RecordingRingInfo(arg1) {
   return window['go']['app']['App']['RecordingRingInfo'](arg1);
 }

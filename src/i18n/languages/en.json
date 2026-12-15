@@ -1429,14 +1429,20 @@
       "empty": "The replay buffer is empty. Turn on the replay buffer and start the game to begin recording.",
       "lastMinutes": "Last {n} min",
       "export": "Export selection",
-      "exportHint": "Clips are cut in roughly 2-second pieces, so start and end can be off by up to 2 seconds. A selection spanning several game sessions is exported as one file per session.",
+      "exportHint": "Find a spot in the preview and set it as the start or end, or drag the ends of the selection below (the preview follows). Clips are cut in roughly 2-second pieces, so start and end can be off by up to 2 seconds. A selection spanning several game sessions is exported as one file per session.",
       "exported": "Exported {count} file(s)",
       "exportSkipped": "{count} piece(s) were overwritten during the export and skipped",
       "exportFailed": "Export failed: {reason}",
       "clear": "Clear buffer",
       "clearTitle": "Clear replay buffer",
       "clearMessage": "The replay buffer file will be deleted and its footage can't be recovered. Space is allocated again the next time the game starts with the replay buffer on.",
-      "cleared": "Replay buffer cleared"
+      "cleared": "Replay buffer cleared",
+      "previewError": "The preview failed to load. This part may have been overwritten by newer footage; refresh and try again.",
+      "markStart": "Set start",
+      "markEnd": "Set end",
+      "playSelection": "Play selection",
+      "reloadPreview": "Refresh preview (load the latest footage)",
+      "playhead": "At"
     },
     "video": {
       "title": "Video",

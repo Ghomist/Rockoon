@@ -415,6 +415,13 @@ const recording = {
     WailsApp.StartRecordingExport(outputDir, startMs, endMs),
   cancelExport: (id: string) =>
     WailsApp.CancelRecordingExport(id) as unknown as Promise<undefined>,
+  /** 把回放缓冲里的一次会话开成可播放的地址（本机 HTTP，虚拟 MP4，可拖动进度） */
+  preview: (outputDir: string, sessionId: number) =>
+    WailsApp.RecordingPreview(outputDir, sessionId) as unknown as Promise<{
+      url: string;
+      startMs: number;
+      durationMs: number;
+    }>,
   micDevices: () =>
     WailsApp.RecordingMicDevices() as unknown as Promise<AudioDevice[]>,
   /** 打开麦克风并开始测电平（id 为空 = 系统默认）；5 秒没人读电平会自己关掉 */
