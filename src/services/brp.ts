@@ -14,6 +14,7 @@ const CATEGORY_LABEL_KEY: Record<BrpManifest["category"], string> = {
   sound: "brp.category.sound",
   sky: "brp.category.sky",
   texture: "brp.category.texture",
+  tas: "brp.category.tas",
   "x-patch": "brp.category.xpatch"
 };
 

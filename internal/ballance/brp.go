@@ -19,7 +19,7 @@ import (
 var skyDirections = []string{"Back", "Down", "Front", "Left", "Right"}
 var skyOptionalDirections = []string{"Up"}
 var skyLetters = []string{"X", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"}
-var supportedCategories = []string{"map", "mod", "bmod", "bmodp", "sound", "sky", "texture", "x-patch"}
+var supportedCategories = []string{"map", "mod", "bmod", "bmodp", "sound", "sky", "texture", "tas", "x-patch"}
 
 const skyPlaceholder = "X"
 
@@ -172,6 +172,8 @@ func ValidateBrp(archivePath, instancePath string) (BrpInfo, error) {
 		err = validateSky(contentFiles)
 	case "texture":
 		err = validateTexture(contentFiles, instancePath)
+	case "tas":
+		err = validateTas(contentFiles)
 	case "x-patch":
 		err = nil
 	}
@@ -276,6 +278,19 @@ func validateModLike(contentFiles, firstLevel []string, manifest *BrpManifest, a
 	for _, f := range contentFiles {
 		if strings.Contains(f, "/") {
 			return fmt.Errorf("V10/V11: 单文件形式不允许 content/ 下存在子目录")
+		}
+	}
+	return nil
+}
+
+// validateTas: BallanceTAS recordings, flat .tas files only (download-site rule V22).
+func validateTas(contentFiles []string) error {
+	for _, f := range contentFiles {
+		if strings.Contains(f, "/") {
+			return fmt.Errorf("V22: tas 类型 content/ 不允许子目录")
+		}
+		if !matchesExt(f, []string{"tas"}) {
+			return fmt.Errorf("V22: tas 类型仅允许 .tas 文件：%s", f)
 		}
 	}
 	return nil
@@ -536,6 +551,9 @@ func targetForCategory(category, instance string) (string, string) {
 		return filepath.Join(instance, "Textures", "Sky"), "Textures/Sky/"
 	case "texture":
 		return filepath.Join(instance, "Textures"), "Textures/"
+	case "tas":
+		// BallanceTAS 2.0 keeps its projects here (the legacy TASSupport used TASRecords/).
+		return filepath.Join(instance, "ModLoader", "TAS"), "ModLoader/TAS/"
 	default:
 		return instance, "<game root>/"
 	}

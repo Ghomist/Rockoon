@@ -432,6 +432,7 @@
       "sound": "Sound Replacement",
       "sky": "Skybox",
       "texture": "Texture Replacement",
+      "tas": "TAS Recording",
       "xpatch": "Free Patch"
     },
     "modNotice": {
@@ -1345,6 +1346,7 @@
       "sky": "Skies",
       "texture": "Textures",
       "sound": "Sounds",
+      "tas": "TAS",
       "tool": "Tools",
       "x-patch": "Patches"
     },

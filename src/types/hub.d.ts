@@ -6,6 +6,7 @@ type HubCategory =
   | "sky"
   | "texture"
   | "sound"
+  | "tas"
   | "tool"
   | "x-patch";
 

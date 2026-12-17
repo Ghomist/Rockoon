@@ -28,6 +28,7 @@ type BrpManifest = {
     | "sound"
     | "sky"
     | "texture"
+    | "tas"
     | "x-patch";
   name?: string;
   author?: string;

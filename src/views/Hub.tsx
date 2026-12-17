@@ -46,6 +46,7 @@ const TABS: HubTab[] = [
   "sky",
   "texture",
   "sound",
+  "tas",
   "tool",
   "x-patch"
 ];

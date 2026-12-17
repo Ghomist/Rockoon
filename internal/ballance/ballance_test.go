@@ -417,3 +417,33 @@ func TestBrpSkyModAndValidation(t *testing.T) {
 		t.Fatalf("expected V7 error, got %v", err)
 	}
 }
+
+func TestBrpTasInstallsIntoTasDir(t *testing.T) {
+	dir := t.TempDir()
+	tasZip := filepath.Join(dir, "tas.brp")
+	writeZipFiles(t, tasZip, map[string][]byte{
+		"manifest.json":     []byte(`{"manifest_version":1,"category":"tas","name":"run"}`),
+		"content/SR_01.tas": []byte("tas1"),
+		"content/SR_02.tas": []byte("tas2"),
+	})
+	inst := filepath.Join(dir, "inst")
+	res, err := InstallBrp(tasZip, inst, "")
+	if err != nil {
+		t.Fatalf("InstallBrp tas: %v", err)
+	}
+	if len(res.InstalledPaths) != 2 || res.TargetDescription != "ModLoader/TAS/" {
+		t.Fatalf("unexpected tas install result: %+v", res)
+	}
+	if b, err := os.ReadFile(filepath.Join(inst, "ModLoader", "TAS", "SR_02.tas")); err != nil || string(b) != "tas2" {
+		t.Fatalf("expected ModLoader/TAS/SR_02.tas: %v %q", err, b)
+	}
+
+	bad := filepath.Join(dir, "bad.brp")
+	writeZipFiles(t, bad, map[string][]byte{
+		"manifest.json":     []byte(`{"manifest_version":1,"category":"tas"}`),
+		"content/notes.txt": []byte("x"),
+	})
+	if _, err := ValidateBrp(bad, inst); err == nil || !strings.Contains(err.Error(), "V22") {
+		t.Fatalf("expected V22 error, got %v", err)
+	}
+}

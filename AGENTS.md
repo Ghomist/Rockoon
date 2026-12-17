@@ -79,6 +79,7 @@ Communication flow: `React component → store / service → src/backend wrapper
   别的页面要打开某个资源：`useHubStore.getState().open({ type: "package", id })` 再 `navigate("/hub")`。
 - **安装与 `rockoon://import` 深链是同一个函数**：`services/hubInstall.ts` 的 `installFromHubUrl`；合集走 `startBundleImport`。
   地址里带 `/versions/{n}/download` 时装那个历史版本。
+- `tas`（BallanceTAS 录像，平铺的 `.tas`）照常走 BRP 安装，目标是 `ModLoader/TAS/`（`internal/ballance/brp.go` 的 `targetForCategory` / `validateTas`，规则同下载站 V22）。
 - 两类资源不能当 BRP 装：`tool`（原始文件，交给浏览器下载）、`source_key` 非空（上游补丁，跳补丁页；`bbp-*` 跳制图工具页）。
 - 「已安装 / 有新版」来自下面的 hash 反查，所以只有地图和模组有。
 - 描述与评论是用户写的 Markdown：不要加 `rehype-raw`；链接最终走 ShellExecute，`HubMarkdown.tsx` 只放行 http / https。

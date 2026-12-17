@@ -432,6 +432,7 @@
       "sound": "声音替换",
       "sky": "天空盒",
       "texture": "材质替换",
+      "tas": "TAS 录像",
       "xpatch": "自由补丁"
     },
     "modNotice": {
@@ -1345,6 +1346,7 @@
       "sky": "背景",
       "texture": "材质",
       "sound": "音效",
+      "tas": "TAS",
       "tool": "工具",
       "x-patch": "补丁"
     },

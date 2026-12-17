@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   CircleArrowUp,
   CircleCheck,
+  Clapperboard,
   Download,
   ExternalLink,
   Image as ImageIcon,
@@ -38,6 +39,7 @@ const CATEGORY_ICONS: Record<HubCategory, LucideIcon> = {
   sky: ImageIcon,
   texture: Palette,
   sound: Music,
+  tas: Clapperboard,
   tool: Wrench,
   "x-patch": Package
 };
