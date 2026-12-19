@@ -212,9 +212,9 @@ Communication flow: `React component → store / service → src/backend wrapper
 - **设置跟实例走**：就是 `<实例>/ModLoader/Configs/RockoonIO.cfg` 的 `Recording` 分类（游戏里 BML+ 模组设置改的也是它）。
   字段 / 默认值在 `RecordingHooks.cpp` 的 `InitRecordingConfig` 与 `services/recording.ts` 的 `FIELDS` 两处，**改一处要改另一处**。
   页面自动保存，游戏运行时只读（BML+ 退出时整份覆盖）。文件里缺的项由 `SaveModConfig` 按 BML 格式补上。
-- **模式**：`Mode` 0 关 / 1 按键启停（`ToggleKey` + `ToggleModifiers` 位掩码 1 Ctrl / 2 Shift / 4 Alt，须完全一致才触发，默认 F9；
-  右上角 ImGui 画 REC，会入镜）/ 2 自动回放（进主菜单后自动开始）。`MicDevice` 是 WASAPI 端点 ID（空 = 默认），
-  录制页用 Go `internal/win32/audio_windows.go`（手写 COM 调 WASAPI）列设备、测电平，ID 与模组里 `GetDevice` 通用。
+- **只有自动回放**（按键启停已去掉）：`Mode` 0 关 / 2 开（旧配置里的 1 按关闭处理，别改成「开」，免得老用户突然开始持续录制）；
+  进主菜单后自动开始。`MicDevice` 是 WASAPI 端点 ID（空 = 默认），录制页用 Go `internal/win32/audio_windows.go`
+  （手写 COM 调 WASAPI）列设备、测电平，ID 与模组里 `GetDevice` 通用。
 - **保存位置**：`OutputDir` 空 = `<游戏根目录>/.rockoon/recordings`，相对路径以游戏根目录为基准（模组 `ReadRecordingSettings` 与 `services/recording.ts` 的 `resolveOutputDir` 两处一致）。
 - **链路**：WGC 抓顶层窗口 → 裁成客户区 → D3D11 视频处理器缩放（等比留黑边）转 NV12 → MF H.264（优先同一显卡的硬件 MFT，
   否则系统软件编码器）；音频 = 进程回环（只录游戏，Win10 2004+）+ 麦克风，按录制时钟混音 → AAC。
@@ -230,7 +230,16 @@ Communication flow: `React component → store / service → src/backend wrapper
 - **回放缓冲**：`<输出目录>/.replay/replay.ring` 一次性预分配（`CapacityFor` = 码率 × 时长 × 1.2，C++ / Go 两份公式一致），
   之后只循环覆盖；按时间窗和空间双重淘汰；跨游戏会话保留，容量变了才重建。格式写在 `rec/Sinks.h` 顶部，
   Go 侧 `internal/recording` 读同一格式（`ring.go`）并按时间段导出（`export.go`：初始化段 + 选中分片，重写 `tfdt` / `mfhd`，每次会话一个文件）。
-- 页面：`views/Recording.tsx`；导出进度在 `stores/recording.ts`，事件 `recording-export:progress` / `complete`。
+- **拼接时间轴（预览与导出共用）**：`internal/recording/timeline.go` 的 `OpenSnapshot` 把缓冲里各次游戏会话首尾相接
+  （去掉中间没录的空档；每局的长度取最后一个分片里**最晚结束的一轨**，接缝处音频不和下一局重叠），时间都是「内容时间」。
+  初始化段逐字节相同的相邻会话拼成一个虚拟 MP4（init + `sidx` + 改写过 tfdt 的分片，按需从环里读），
+  由 `commands_recording.go` 在 127.0.0.1 上的小 HTTP 服务（地址带随机 token）提供给 `<video>`；参数不同的另起一组，
+  播完自动接下一组。导出（`ExportClip`）用**同一份快照**按内容时间截取，超出录像的部分忽略；导出中被游戏覆盖的分片跳过，
+  `sidx` 末尾改写、空位用 `free` 盒子占住。前端带着快照 `token` 导出，快照最多留两份。
+- 页面：`views/Recording.tsx` + `views/components/ReplayEditor.tsx`（缓冲条、选区、预览、快速选择、导出）；
+  导出进度在 `stores/recording.ts`，事件 `recording-export:progress` / `complete`。
+- **左侧导航的设置类页面**（游戏选项、启动器设置、游戏录制）统一用 `views/components/SectionedPage.tsx`：
+  分区写成 `<PageSection id>`，导航点击即高亮并锁住滚动监听到滚动结束；底部按视口高度留白，最后一个分区也能滚到顶部。
 
 ## Downloads (所有下载都走一条路)
 

@@ -67,7 +67,6 @@ void RockoonIO::OnProcess()
 	{
 		FlushRecorderMessages();
 		ApplyRecordingMode();
-		DrawRecIndicator();
 	}
 
 	if (m_EditorHosted)

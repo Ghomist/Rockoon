@@ -1,8 +1,6 @@
 #pragma once
 
-// 录制结果的去处：
-// - FileSink：按键启停模式，直接写一个分片 MP4；
-// - RingSink：自动回放模式，写进预先分配好的环形缓冲文件，写满后覆盖最旧的分片。
+// 录制结果的去处：RingSink 写进预先分配好的环形缓冲文件（自动回放），写满后覆盖最旧的分片。
 //
 // ── 回放缓冲格式（Go 侧 internal/recording 按同一格式读，改动两边一起改）──────────
 //
@@ -48,23 +46,6 @@ private:
 	bool m_Busy = false;
 	bool m_Quit = false;
 	std::thread m_Thread;
-};
-
-class FileSink {
-public:
-	bool Open(const std::wstring& path, std::string& err);
-	void WriteInit(const std::vector<uint8_t>& init, size_t mehdOffset);
-	void WriteFragment(const Fragment& f);
-	/** 回填总时长后关闭；一帧都没写就删掉空文件。返回是否留下了文件 */
-	bool Close();
-	const std::wstring& Path() const { return m_Path; }
-
-private:
-	HANDLE m_File = INVALID_HANDLE_VALUE;
-	std::wstring m_Path;
-	uint64_t m_MehdAt = 0;
-	bool m_HasInit = false;
-	int64_t m_EndUs = 0;
 };
 
 class RingSink {

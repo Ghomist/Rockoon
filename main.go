@@ -14,6 +14,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"rockoon/internal/app"
+	"rockoon/internal/win32"
 )
 
 //go:embed all:dist
@@ -44,13 +45,25 @@ func resolveWebviewDataDir() string {
 	return dir
 }
 
+// windowSize: 默认 1320×860（侧栏项多了，原来的 1200×750 偏挤），但不超过屏幕工作区的 92%，
+// 小屏 / 高缩放比例下也能完整放下。
+func windowSize() (int, int) {
+	w, h := 1320, 860
+	if aw, ah := win32.WorkArea(); aw > 0 && ah > 0 {
+		w = min(w, aw*92/100)
+		h = min(h, ah*92/100)
+	}
+	return max(w, 1000), max(h, 600)
+}
+
 func main() {
 	a := app.NewApp(os.Args[1:])
+	width, height := windowSize()
 
 	err := wails.Run(&options.App{
 		Title:            "Rockoon",
-		Width:            1200,
-		Height:           750,
+		Width:            width,
+		Height:           height,
 		MinWidth:         1000,
 		MinHeight:        600,
 		Frameless:        runtime.GOOS == "windows",

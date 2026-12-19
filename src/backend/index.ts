@@ -68,15 +68,6 @@ export type RecordingFile = {
   durationMs: number;
 };
 
-export type RecordingSession = {
-  id: number;
-  startMs: number;
-  endMs: number;
-  fragments: number;
-  bytes: number;
-  hasInit: boolean;
-};
-
 export type RecordingRingInfo = {
   exists: boolean;
   path: string;
@@ -86,7 +77,6 @@ export type RecordingRingInfo = {
   windowMs: number;
   startMs: number;
   endMs: number;
-  sessions: RecordingSession[];
 };
 
 export type AudioDevice = {
@@ -94,6 +84,24 @@ export type AudioDevice = {
   name: string;
   /** 系统默认录音设备 */
   default: boolean;
+};
+
+/** 回放缓冲的拼接时间轴：各次游戏会话首尾相接，时间都是「内容时间」（毫秒） */
+export type ReplayTimeline = {
+  /** 快照 id，导出时带上；空 = 没有回放缓冲 */
+  token: string;
+  totalMs: number;
+  windowMs: number;
+  sessions: {
+    id: number;
+    /** 属于哪一组（参数相同的相邻会话拼成一个视频） */
+    group: number;
+    contentStartMs: number;
+    durationMs: number;
+    wallStartMs: number;
+    wallEndMs: number;
+  }[];
+  groups: { url: string; contentStartMs: number; durationMs: number }[];
 };
 
 export type RecordingStorage = {
@@ -411,17 +419,17 @@ const recording = {
     ) as unknown as Promise<RecordingStorage>,
   clearRing: (outputDir: string) =>
     WailsApp.ClearRecordingRing(outputDir) as unknown as Promise<undefined>,
-  startExport: (outputDir: string, startMs: number, endMs: number) =>
-    WailsApp.StartRecordingExport(outputDir, startMs, endMs),
+  /** 拿一份回放缓冲的拼接时间轴快照（附每组的预览地址） */
+  timeline: (outputDir: string) =>
+    WailsApp.RecordingTimeline(outputDir) as unknown as Promise<ReplayTimeline>,
+  startExport: (
+    outputDir: string,
+    token: string,
+    fromMs: number,
+    toMs: number
+  ) => WailsApp.StartRecordingExport(outputDir, token, fromMs, toMs),
   cancelExport: (id: string) =>
     WailsApp.CancelRecordingExport(id) as unknown as Promise<undefined>,
-  /** 把回放缓冲里的一次会话开成可播放的地址（本机 HTTP，虚拟 MP4，可拖动进度） */
-  preview: (outputDir: string, sessionId: number) =>
-    WailsApp.RecordingPreview(outputDir, sessionId) as unknown as Promise<{
-      url: string;
-      startMs: number;
-      durationMs: number;
-    }>,
   micDevices: () =>
     WailsApp.RecordingMicDevices() as unknown as Promise<AudioDevice[]>,
   /** 打开麦克风并开始测电平（id 为空 = 系统默认）；5 秒没人读电平会自己关掉 */

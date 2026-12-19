@@ -13,7 +13,6 @@ struct Recorder::Session {
 	VideoPipeline video;
 	AudioPipeline audio;
 	Mp4Mux mux;
-	FileSink file;
 	RingSink ring;
 	int64_t sessionId = 0;
 	int64_t startUnixMs = 0;
@@ -60,19 +59,14 @@ struct Recorder::Session {
 			[this](std::vector<uint8_t>&& init, size_t mehd) {
 				auto data = std::make_shared<std::vector<uint8_t>>(std::move(init));
 				io->Post([this, data, mehd] {
-					if (mode == Mode::Manual)
-						file.WriteInit(*data, mehd);
-					else
-						ring.BeginSession(sessionId, *data);
+					(void)mehd;
+					ring.BeginSession(sessionId, *data);
 				});
 			},
 			[this](Fragment&& f) {
 				auto frag = std::make_shared<Fragment>(std::move(f));
 				io->Post([this, frag] {
-					if (mode == Mode::Manual)
-						file.WriteFragment(*frag);
-					else
-						ring.Append(sessionId, startUnixMs, *frag);
+					ring.Append(sessionId, startUnixMs, *frag);
 				});
 			});
 		std::lock_guard lk(lock);
@@ -165,14 +159,6 @@ double Recorder::ElapsedSeconds() const {
 	return (double)(NowUs() - m_StartUs.load()) / 1000000.0;
 }
 
-static std::wstring TimestampName() {
-	SYSTEMTIME t;
-	GetLocalTime(&t);
-	wchar_t buf[64];
-	swprintf_s(buf, L"Ballance_%04d-%02d-%02d_%02d-%02d-%02d.mp4", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
-	           t.wSecond);
-	return buf;
-}
 
 void Recorder::DoStart(Mode mode, HWND window, RecorderSettings s) {
 	// 先确认系统组件齐全再碰 Media Foundation（它们是延迟加载的，缺了直接调用会崩）
@@ -207,12 +193,7 @@ void Recorder::DoStart(Mode mode, HWND window, RecorderSettings s) {
 	ss->sessionId = ss->startUnixMs = UnixMs();
 
 	std::string err;
-	if (mode == Mode::Manual) {
-		if (!ss->file.Open(s.outputDir + L"\\" + TimestampName(), err)) {
-			fail(err);
-			return;
-		}
-	} else {
+	{
 		int minutes = s.replayMinutes < 1 ? 1 : s.replayMinutes;
 		uint64_t capacity = RingSink::CapacityFor(s.video.bitrateKbps, s.audio.game || s.audio.mic, minutes);
 		if (!ss->ring.Open(s.outputDir + L"\\.replay", capacity, (int64_t)minutes * 60000, err, m_Log)) {
@@ -229,10 +210,7 @@ void Recorder::DoStart(Mode mode, HWND window, RecorderSettings s) {
 			[ss](const uint8_t* p, size_t n, int64_t pts, bool key) { ss->OnVideo(p, n, pts, key); }, m_Log, err, w,
 			h)) {
 		ss->io->Drain();
-		if (mode == Mode::Manual)
-			ss->file.Close();
-		else
-			ss->ring.Close();
+		ss->ring.Close();
 		fail(err);
 		return;
 	}
@@ -260,7 +238,7 @@ void Recorder::DoStart(Mode mode, HWND window, RecorderSettings s) {
 		sprintf_s(buf, "%dx%d @ %d fps, %d kbps, %s", w, h, s.video.fps, s.video.bitrateKbps,
 		          ss->video.EncoderName().c_str());
 		m_Log(LogLevel::Info,
-		      std::string(mode == Mode::Manual ? "Recording started: " : "Replay buffer started: ") + buf);
+		      std::string("Replay buffer started: ") + buf);
 	}
 }
 
@@ -274,25 +252,8 @@ void Recorder::DoStop() {
 	ss->audio.Stop();
 	ss->mux.Finish();
 	ss->io->Drain();
-	const int64_t us = ss->mux.WrittenUs();
-	if (ss->mode == Mode::Manual) {
-		bool kept = ss->file.Close();
-		if (m_Log) {
-			if (kept) {
-				const std::wstring& path = ss->file.Path();
-				std::wstring name = path.substr(path.find_last_of(L"\\/") + 1);
-				char dur[32];
-				int sec = (int)(us / 1000000);
-				sprintf_s(dur, " (%02d:%02d)", sec / 60, sec % 60);
-				m_Log(LogLevel::Info, "Recording saved: " + WideToUtf8(name) + dur);
-			} else {
-				m_Log(LogLevel::Warn, "Recording stopped: no frames were captured");
-			}
-		}
-	} else {
-		ss->ring.Close();
-		if (m_Log) m_Log(LogLevel::Info, "Replay buffer stopped");
-	}
+	ss->ring.Close();
+	if (m_Log) m_Log(LogLevel::Info, "Replay buffer stopped");
 	m_Session.reset();
 	MFShutdown();
 	m_Mode = Mode::Off;

@@ -158,9 +158,9 @@ func fragmentTimes(frag []byte) map[uint32]uint64 {
 	return out
 }
 
-// rebaseFragment renumbers mfhd and shifts every track's tfdt by -base[track],
-// so an exported clip starts at 0 however far into the session it was cut.
-func rebaseFragment(frag []byte, seq uint32, base map[uint32]uint64) {
+// shiftFragment renumbers mfhd and adds delta[track] to every track's tfdt
+// (clamped at 0). Box sizes don't change, so offsets in the file stay valid.
+func shiftFragment(frag []byte, seq uint32, delta map[uint32]int64) {
 	for _, top := range boxes(frag, 0, len(frag)) {
 		if top.typ != "moof" {
 			continue
@@ -178,23 +178,94 @@ func rebaseFragment(frag []byte, seq uint32, base map[uint32]uint64) {
 					continue
 				}
 				id := binary.BigEndian.Uint32(frag[tfhd.payload+4:])
-				shift := base[id]
+				shift := func(v int64) int64 {
+					v += delta[id]
+					if v < 0 {
+						v = 0
+					}
+					return v
+				}
 				if frag[tfdt.payload] == 1 {
-					v := binary.BigEndian.Uint64(frag[tfdt.payload+4:])
-					if v >= shift {
-						v -= shift
-					}
-					binary.BigEndian.PutUint64(frag[tfdt.payload+4:], v)
+					v := int64(binary.BigEndian.Uint64(frag[tfdt.payload+4:]))
+					binary.BigEndian.PutUint64(frag[tfdt.payload+4:], uint64(shift(v)))
 				} else {
-					v := uint64(binary.BigEndian.Uint32(frag[tfdt.payload+4:]))
-					if v >= shift {
-						v -= shift
-					}
-					binary.BigEndian.PutUint32(frag[tfdt.payload+4:], uint32(v))
+					v := int64(binary.BigEndian.Uint32(frag[tfdt.payload+4:]))
+					binary.BigEndian.PutUint32(frag[tfdt.payload+4:], uint32(shift(v)))
 				}
 			}
 		}
 	}
+}
+
+// fragmentEnds returns trackID → decode time right after the fragment's last
+// sample (tfdt + sum of the trun sample durations).
+func fragmentEnds(frag []byte) map[uint32]uint64 {
+	out := map[uint32]uint64{}
+	for _, top := range boxes(frag, 0, len(frag)) {
+		if top.typ != "moof" {
+			continue
+		}
+		for _, traf := range boxes(frag, top.payload, top.end) {
+			if traf.typ != "traf" {
+				continue
+			}
+			tfhd, ok1 := child(frag, traf, "tfhd")
+			tfdt, ok2 := child(frag, traf, "tfdt")
+			if !ok1 || !ok2 || tfhd.end-tfhd.payload < 8 {
+				continue
+			}
+			id := binary.BigEndian.Uint32(frag[tfhd.payload+4:])
+			var t uint64
+			if frag[tfdt.payload] == 1 {
+				t = binary.BigEndian.Uint64(frag[tfdt.payload+4:])
+			} else {
+				t = uint64(binary.BigEndian.Uint32(frag[tfdt.payload+4:]))
+			}
+			// tfhd 的默认时长（flag 0x08）
+			var defDur uint32
+			tf := binary.BigEndian.Uint32(frag[tfhd.payload:]) & 0xFFFFFF
+			p := tfhd.payload + 8
+			if tf&0x01 != 0 {
+				p += 8
+			}
+			if tf&0x02 != 0 {
+				p += 4
+			}
+			if tf&0x08 != 0 && p+4 <= tfhd.end {
+				defDur = binary.BigEndian.Uint32(frag[p:])
+			}
+			for _, trun := range boxes(frag, traf.payload, traf.end) {
+				if trun.typ != "trun" || trun.end-trun.payload < 8 {
+					continue
+				}
+				flags := binary.BigEndian.Uint32(frag[trun.payload:]) & 0xFFFFFF
+				count := int(binary.BigEndian.Uint32(frag[trun.payload+4:]))
+				q := trun.payload + 8
+				if flags&0x001 != 0 {
+					q += 4
+				}
+				if flags&0x004 != 0 {
+					q += 4
+				}
+				stride := 0
+				for _, bit := range []uint32{0x100, 0x200, 0x400, 0x800} {
+					if flags&bit != 0 {
+						stride += 4
+					}
+				}
+				for k := 0; k < count; k++ {
+					d := defDur
+					if flags&0x100 != 0 && q+4 <= trun.end {
+						d = binary.BigEndian.Uint32(frag[q:])
+					}
+					t += uint64(d)
+					q += stride
+				}
+			}
+			out[id] = t
+		}
+	}
+	return out
 }
 
 // ProbeDurationMs reads an MP4's duration from moov (mvex/mehd for fragmented

@@ -73,7 +73,7 @@ void IoQueue::Run() {
 	}
 }
 
-// ── FileSink ───────────────────────────────────────────────
+// ── 写盘小工具 ─────────────────────────────────────────────
 
 static bool WriteAll(HANDLE f, const void* p, size_t n) {
 	auto b = static_cast<const uint8_t*>(p);
@@ -85,51 +85,6 @@ static bool WriteAll(HANDLE f, const void* p, size_t n) {
 		n -= done;
 	}
 	return true;
-}
-
-bool FileSink::Open(const std::wstring& path, std::string& err) {
-	m_Path = path;
-	m_File = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-	                     FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (m_File == INVALID_HANDLE_VALUE) {
-		err = "cannot create " + WideToUtf8(path) + " (error " + std::to_string(GetLastError()) + ")";
-		return false;
-	}
-	return true;
-}
-
-void FileSink::WriteInit(const std::vector<uint8_t>& init, size_t mehdOffset) {
-	if (m_File == INVALID_HANDLE_VALUE)
-		return;
-	m_MehdAt = mehdOffset;
-	m_HasInit = WriteAll(m_File, init.data(), init.size());
-}
-
-void FileSink::WriteFragment(const Fragment& f) {
-	if (m_File == INVALID_HANDLE_VALUE || !m_HasInit)
-		return;
-	WriteAll(m_File, f.data.data(), f.data.size());
-	m_EndUs = f.startUs + f.durationUs;
-}
-
-bool FileSink::Close() {
-	if (m_File == INVALID_HANDLE_VALUE)
-		return false;
-	bool keep = m_HasInit && m_EndUs > 0;
-	if (keep) {
-		uint8_t be[8];
-		Mp4Mux::PatchMehd(be, uint64_t(m_EndUs / 1000));
-		LARGE_INTEGER at;
-		at.QuadPart = (LONGLONG)m_MehdAt;
-		if (SetFilePointerEx(m_File, at, nullptr, FILE_BEGIN))
-			WriteAll(m_File, be, 8);
-		FlushFileBuffers(m_File);
-	}
-	CloseHandle(m_File);
-	m_File = INVALID_HANDLE_VALUE;
-	if (!keep)
-		DeleteFileW(m_Path.c_str());
-	return keep;
 }
 
 // ── RingSink ───────────────────────────────────────────────

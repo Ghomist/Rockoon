@@ -14,16 +14,11 @@ import { useRecordingStore } from "@/stores/recording";
  * `<实例>/ModLoader/Configs/RockoonIO.cfg` 里的 `Recording` 分类 —— 跟实例走，不进启动器的全局配置；
  * 游戏里 BML+ 的模组设置菜单改的也是同一份。字段与默认值和 `src-bmodp/src/RecordingHooks.cpp` 一致。
  */
-export type RecordingMode = 0 | 1 | 2;
+export type RecordingMode = 0 | 2;
 
 export interface RecordingSettings {
-  /** 0 = 关闭，1 = 按键启停，2 = 自动回放 */
+  /** 0 = 关闭，2 = 自动回放（旧版的 1 = 按键启停已去掉，读到按关闭处理） */
   mode: RecordingMode;
-  /** CKKEYBOARD 扫描码 */
-  toggleKey: number;
-  /** 热键要同时按住的修饰键：1 = Ctrl，2 = Shift，4 = Alt（相加） */
-  toggleModifiers: number;
-  showIndicator: boolean;
   /** 0 = 跟随游戏窗口 */
   width: number;
   height: number;
@@ -43,9 +38,6 @@ export interface RecordingSettings {
 
 export const RECORDING_DEFAULTS: RecordingSettings = {
   mode: 0,
-  toggleKey: 0x43, // F9
-  toggleModifiers: 0,
-  showIndicator: true,
   width: 0,
   height: 0,
   fps: 60,
@@ -76,26 +68,7 @@ const FIELDS: Field[] = [
     name: "Mode",
     type: "I",
     comment:
-      "Recording mode: 0 = off, 1 = press the hotkey to start / stop, 2 = replay buffer (keeps the latest N minutes)"
-  },
-  {
-    key: "toggleKey",
-    name: "ToggleKey",
-    type: "K",
-    comment: "Hotkey to start / stop recording (mode 1)"
-  },
-  {
-    key: "toggleModifiers",
-    name: "ToggleModifiers",
-    type: "I",
-    comment:
-      "Modifiers that must be held with the hotkey: 1 = Ctrl, 2 = Shift, 4 = Alt (add them up, 0 = none)"
-  },
-  {
-    key: "showIndicator",
-    name: "ShowIndicator",
-    type: "B",
-    comment: "Show REC in the top-right corner while recording (mode 1)"
+      "Replay buffer: 0 = off, 2 = on (always records the latest N minutes; export clips in Rockoon)"
   },
   {
     key: "width",
@@ -207,7 +180,7 @@ export async function readRecordingSettings(
         entry.value
       );
   }
-  if (![0, 1, 2].includes(settings.mode)) settings.mode = 0;
+  if (settings.mode !== 2) settings.mode = 0;
   return settings;
 }
 
@@ -295,16 +268,22 @@ export function toRelativeOutputDir(instancePath: string, picked: string) {
   return picked;
 }
 
-/** 回放缓冲按时间段导出；进度放在 store 里，换页回来还在 */
+/** 按拼接时间轴（内容时间）导出所选范围；进度放在 store 里，换页回来还在 */
 export async function exportReplay(
   outputDir: string,
-  startMs: number,
-  endMs: number
+  token: string,
+  fromMs: number,
+  toMs: number
 ): Promise<RecordingExportComplete> {
   const store = useRecordingStore.getState();
   if (store.exporting) throw new Error("busy");
   ensureExportListeners();
-  const id = await backend.recording.startExport(outputDir, startMs, endMs);
+  const id = await backend.recording.startExport(
+    outputDir,
+    token,
+    fromMs,
+    toMs
+  );
   store.setExporting({ id, done: 0, total: 0 });
   return new Promise(resolve => {
     pending.set(id, resolve);

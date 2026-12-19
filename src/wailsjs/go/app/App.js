@@ -298,16 +298,16 @@ export function RecordingMicTestStop() {
   return window['go']['app']['App']['RecordingMicTestStop']();
 }
 
-export function RecordingPreview(arg1, arg2) {
-  return window['go']['app']['App']['RecordingPreview'](arg1, arg2);
-}
-
 export function RecordingRingInfo(arg1) {
   return window['go']['app']['App']['RecordingRingInfo'](arg1);
 }
 
 export function RecordingStorageInfo(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['RecordingStorageInfo'](arg1, arg2, arg3, arg4);
+}
+
+export function RecordingTimeline(arg1) {
+  return window['go']['app']['App']['RecordingTimeline'](arg1);
 }
 
 export function RemoveDir(arg1) {
@@ -370,8 +370,8 @@ export function StartPatchInstall(arg1, arg2, arg3) {
   return window['go']['app']['App']['StartPatchInstall'](arg1, arg2, arg3);
 }
 
-export function StartRecordingExport(arg1, arg2, arg3) {
-  return window['go']['app']['App']['StartRecordingExport'](arg1, arg2, arg3);
+export function StartRecordingExport(arg1, arg2, arg3, arg4) {
+  return window['go']['app']['App']['StartRecordingExport'](arg1, arg2, arg3, arg4);
 }
 
 export function TestNetworkConfig(arg1, arg2) {

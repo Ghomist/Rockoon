@@ -218,22 +218,6 @@ export namespace app {
 	        this.ready = source["ready"];
 	    }
 	}
-	export class RecordingPreview {
-	    url: string;
-	    startMs: number;
-	    durationMs: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new RecordingPreview(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.url = source["url"];
-	        this.startMs = source["startMs"];
-	        this.durationMs = source["durationMs"];
-	    }
-	}
 	export class RecordingStorage {
 	    bufferSize: number;
 	    diskFree: number;
@@ -248,6 +232,61 @@ export namespace app {
 	        this.diskFree = source["diskFree"];
 	    }
 	}
+	export class RecordingTimelineGroup {
+	    contentStartMs: number;
+	    durationMs: number;
+	    url: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordingTimelineGroup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.contentStartMs = source["contentStartMs"];
+	        this.durationMs = source["durationMs"];
+	        this.url = source["url"];
+	    }
+	}
+	export class RecordingTimeline {
+	    token: string;
+	    totalMs: number;
+	    windowMs: number;
+	    sessions: recording.SnapshotSession[];
+	    groups: RecordingTimelineGroup[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RecordingTimeline(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.token = source["token"];
+	        this.totalMs = source["totalMs"];
+	        this.windowMs = source["windowMs"];
+	        this.sessions = this.convertValues(source["sessions"], recording.SnapshotSession);
+	        this.groups = this.convertValues(source["groups"], RecordingTimelineGroup);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class ResourceFile {
 	    path: string;
 	    kind: string;
@@ -819,6 +858,29 @@ export namespace recording {
 		    }
 		    return a;
 		}
+	}
+	
+	export class SnapshotSession {
+	    id: number;
+	    group: number;
+	    contentStartMs: number;
+	    durationMs: number;
+	    wallStartMs: number;
+	    wallEndMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SnapshotSession(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.group = source["group"];
+	        this.contentStartMs = source["contentStartMs"];
+	        this.durationMs = source["durationMs"];
+	        this.wallStartMs = source["wallStartMs"];
+	        this.wallEndMs = source["wallEndMs"];
+	    }
 	}
 
 }

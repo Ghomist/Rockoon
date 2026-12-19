@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -77,26 +76,35 @@ func (a *App) ClearRecordingRing(outputDir string) error {
 	return recording.ClearRing(outputDir)
 }
 
-// ── 回放预览 ───────────────────────────────────────────────
-// 把回放缓冲里的一次会话拼成虚拟 MP4，由 127.0.0.1 上的小 HTTP 服务按 Range 提供给页面的 <video>。
-// 地址里带随机 token；只留最近几个预览，旧的关掉（释放缓冲文件句柄）。
+// ── 回放时间轴：预览与导出 ─────────────────────────────────
+// 页面打开回放缓冲时拿一份「拼接时间轴」快照（各次游戏会话首尾相接）。每组参数相同的会话
+// 拼成一个虚拟 MP4，由 127.0.0.1 上的小 HTTP 服务按 Range 提供给 <video>（地址带随机 token）；
+// 导出也按同一份快照、同一套拼接规则写文件，所见即所得。只留最近两份快照，旧的关掉（释放缓冲文件句柄）。
 
-type RecordingPreview struct {
-	URL        string `json:"url"`
-	StartMs    int64  `json:"startMs"`
-	DurationMs int64  `json:"durationMs"`
+type RecordingTimelineGroup struct {
+	recording.SnapshotGroup
+	URL string `json:"url"`
 }
 
-var previews struct {
+type RecordingTimeline struct {
+	Token    string                      `json:"token"`
+	TotalMs  int64                       `json:"totalMs"`
+	WindowMs int64                       `json:"windowMs"`
+	Sessions []recording.SnapshotSession `json:"sessions"`
+	Groups   []RecordingTimelineGroup    `json:"groups"`
+}
+
+var snapshots struct {
 	sync.Mutex
-	base  string
-	items map[string]*recording.Preview
-	order []string
+	base     string
+	items    map[string]*recording.Snapshot
+	previews map[string]*recording.Preview // "<token>-<group>"
+	order    []string
 }
 
 func previewServer() (string, error) {
-	if previews.base != "" {
-		return previews.base, nil
+	if snapshots.base != "" {
+		return snapshots.base, nil
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -104,10 +112,10 @@ func previewServer() (string, error) {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/preview/", func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/preview/"), ".mp4")
-		previews.Lock()
-		p := previews.items[token]
-		previews.Unlock()
+		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/preview/"), ".mp4")
+		snapshots.Lock()
+		p := snapshots.previews[key]
+		snapshots.Unlock()
 		if p == nil {
 			http.NotFound(w, r)
 			return
@@ -117,55 +125,85 @@ func previewServer() (string, error) {
 		http.ServeContent(w, r, "", time.Time{}, io.NewSectionReader(p, 0, p.Size()))
 	})
 	go func() { _ = http.Serve(ln, mux) }()
-	previews.base = "http://" + ln.Addr().String()
-	previews.items = map[string]*recording.Preview{}
-	return previews.base, nil
+	snapshots.base = "http://" + ln.Addr().String()
+	return snapshots.base, nil
+}
+
+func dropSnapshot(token string) {
+	if s := snapshots.items[token]; s != nil {
+		s.Close()
+	}
+	delete(snapshots.items, token)
+	for key := range snapshots.previews {
+		if strings.HasPrefix(key, token+"-") {
+			delete(snapshots.previews, key)
+		}
+	}
 }
 
 func closePreviews() {
-	previews.Lock()
-	defer previews.Unlock()
-	for _, p := range previews.items {
-		p.Close()
+	snapshots.Lock()
+	defer snapshots.Unlock()
+	for _, t := range snapshots.order {
+		dropSnapshot(t)
 	}
-	previews.items = map[string]*recording.Preview{}
-	previews.order = nil
+	snapshots.order = nil
 }
 
-// RecordingPreview opens one session of the replay buffer for playback in the page.
-func (a *App) RecordingPreview(outputDir string, session int64) (RecordingPreview, error) {
-	p, err := recording.OpenPreview(outputDir, session)
-	if err != nil {
-		return RecordingPreview{}, err
+// RecordingTimeline snapshots the replay buffer as a stitched timeline with
+// one playable URL per group. Exists=false (empty token) when there is no buffer.
+func (a *App) RecordingTimeline(outputDir string) (RecordingTimeline, error) {
+	out := RecordingTimeline{Sessions: []recording.SnapshotSession{}, Groups: []RecordingTimelineGroup{}}
+	snap, err := recording.OpenSnapshot(outputDir)
+	if errors.Is(err, recording.ErrNoRing) {
+		return out, nil
 	}
-	previews.Lock()
-	defer previews.Unlock()
+	if err != nil {
+		return out, err
+	}
+	snapshots.Lock()
+	defer snapshots.Unlock()
 	base, err := previewServer()
 	if err != nil {
-		p.Close()
-		return RecordingPreview{}, err
+		snap.Close()
+		return out, err
+	}
+	if snapshots.items == nil {
+		snapshots.items = map[string]*recording.Snapshot{}
+		snapshots.previews = map[string]*recording.Preview{}
 	}
 	var raw [12]byte
 	_, _ = rand.Read(raw[:])
 	token := hex.EncodeToString(raw[:])
-	previews.items[token] = p
-	previews.order = append(previews.order, token)
-	for len(previews.order) > 3 {
-		old := previews.order[0]
-		previews.order = previews.order[1:]
-		if q := previews.items[old]; q != nil {
-			q.Close()
-			delete(previews.items, old)
-		}
+	snapshots.items[token] = snap
+	snapshots.order = append(snapshots.order, token)
+	for len(snapshots.order) > 2 {
+		dropSnapshot(snapshots.order[0])
+		snapshots.order = snapshots.order[1:]
 	}
-	return RecordingPreview{URL: base + "/preview/" + token + ".mp4", StartMs: p.StartMs, DurationMs: p.DurMs}, nil
+
+	out.Token, out.TotalMs, out.WindowMs, out.Sessions = token, snap.TotalMs, snap.WindowMs, snap.Sessions
+	for g, grp := range snap.Groups {
+		item := RecordingTimelineGroup{SnapshotGroup: grp}
+		if p, err := snap.Preview(g); err == nil {
+			key := fmt.Sprintf("%s-%d", token, g)
+			snapshots.previews[key] = p
+			item.URL = base + "/preview/" + key + ".mp4"
+		}
+		out.Groups = append(out.Groups, item)
+	}
+	return out, nil
 }
 
-// StartRecordingExport exports [startMs, endMs) of the replay buffer to MP4 in
-// the output folder. Progress: recording-export:progress; result: recording-export:complete.
-func (a *App) StartRecordingExport(outputDir string, startMs, endMs int64) (string, error) {
-	if _, err := os.Stat(recording.RingDir(outputDir)); err != nil {
-		return "", errors.New("还没有回放缓冲：先在游戏里用自动回放模式录一段")
+// StartRecordingExport exports [fromMs, toMs) of a timeline snapshot (content
+// time) to MP4 in the output folder; parts without footage are ignored.
+// Progress: recording-export:progress; result: recording-export:complete.
+func (a *App) StartRecordingExport(outputDir, token string, fromMs, toMs int64) (string, error) {
+	snapshots.Lock()
+	snap := snapshots.items[token]
+	snapshots.Unlock()
+	if snap == nil {
+		return "", errors.New("回放时间轴已过期，请刷新后再导出")
 	}
 	id := fmt.Sprintf("rec-export-%d", time.Now().UnixNano())
 	ctx, cancel := context.WithCancel(context.Background())
@@ -181,7 +219,7 @@ func (a *App) StartRecordingExport(outputDir string, startMs, endMs int64) (stri
 			cancel()
 		}()
 		last := time.Time{}
-		res, err := recording.Export(ctx, outputDir, startMs, endMs, func(done, total int64) {
+		res, err := snap.ExportClip(ctx, outputDir, fromMs, toMs, func(done, total int64) {
 			if a.ctx == nil || (time.Since(last) < 100*time.Millisecond && done < total) {
 				return
 			}

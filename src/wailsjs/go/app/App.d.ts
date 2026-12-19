@@ -155,11 +155,11 @@ export function RecordingMicTestStart(arg1:string):Promise<void>;
 
 export function RecordingMicTestStop():Promise<void>;
 
-export function RecordingPreview(arg1:string,arg2:number):Promise<app.RecordingPreview>;
-
 export function RecordingRingInfo(arg1:string):Promise<recording.RingInfo>;
 
 export function RecordingStorageInfo(arg1:string,arg2:number,arg3:boolean,arg4:number):Promise<app.RecordingStorage>;
+
+export function RecordingTimeline(arg1:string):Promise<app.RecordingTimeline>;
 
 export function RemoveDir(arg1:string):Promise<void>;
 
@@ -191,7 +191,7 @@ export function StartGameInstall(arg1:string,arg2:string,arg3:string):Promise<st
 
 export function StartPatchInstall(arg1:string,arg2:string,arg3:boolean):Promise<string>;
 
-export function StartRecordingExport(arg1:string,arg2:number,arg3:number):Promise<string>;
+export function StartRecordingExport(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function TestNetworkConfig(arg1:netcfg.NetworkConfig,arg2:string):Promise<netcfg.NetworkTestResult>;
 

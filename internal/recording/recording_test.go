@@ -30,23 +30,46 @@ func mkBox(typ string, payload ...[]byte) []byte {
 func u32(v uint32) []byte { b := make([]byte, 4); binary.BigEndian.PutUint32(b, v); return b }
 func u64(v uint64) []byte { b := make([]byte, 8); binary.BigEndian.PutUint64(b, v); return b }
 
-func testInit() []byte {
+func testTrak(id, timescale uint32) []byte {
+	tkhd := make([]byte, 84)
+	binary.BigEndian.PutUint32(tkhd[12:], id)
+	mdhd := make([]byte, 24)
+	binary.BigEndian.PutUint32(mdhd[12:], timescale)
+	return mkBox("trak", mkBox("tkhd", tkhd), mkBox("mdia", mkBox("mdhd", mdhd)))
+}
+
+// testInitWidth builds an init segment; width only makes inits differ (another group).
+func testInitWidth(width uint32) []byte {
 	mehd := mkBox("mehd", []byte{1, 0, 0, 0}, u64(0))
 	mvhd := make([]byte, 100)
 	binary.BigEndian.PutUint32(mvhd[12:], 1000) // timescale
+	binary.BigEndian.PutUint32(mvhd[96:], width)
 	return append(mkBox("ftyp", []byte("isom"), u32(0x200)), mkBox("moov",
-		mkBox("mvhd", mvhd),
+		mkBox("mvhd", mvhd), testTrak(1, 90000), testTrak(2, 48000),
 		mkBox("mvex", mehd))...)
 }
 
-// testFragment: moof(mfhd, traf video, traf audio) + mdat.
+func testInit() []byte { return testInitWidth(1024) }
+
+// testFragment: 2 s of video (120 samples x 1500 @ 90 kHz) and 94 AAC frames
+// (2.005 s @ 48 kHz: audio runs a little past the video, like the real mux).
 func testFragment(seq uint32, videoTime, audioTime uint64) []byte {
-	traf := func(id uint32, t uint64) []byte {
+	trun := func(n int, dur uint32) []byte {
+		b := []byte{0, 0, 1, 0} // flags 0x100: sample duration
+		b = append(b, u32(uint32(n))...)
+		for i := 0; i < n; i++ {
+			b = append(b, u32(dur)...)
+		}
+		return mkBox("trun", b)
+	}
+	traf := func(id uint32, t uint64, n int, dur uint32) []byte {
 		return mkBox("traf",
 			mkBox("tfhd", []byte{0, 2, 0, 0}, u32(id)),
-			mkBox("tfdt", []byte{1, 0, 0, 0}, u64(t)))
+			mkBox("tfdt", []byte{1, 0, 0, 0}, u64(t)),
+			trun(n, dur))
 	}
-	moof := mkBox("moof", mkBox("mfhd", []byte{0, 0, 0, 0}, u32(seq)), traf(1, videoTime), traf(2, audioTime))
+	moof := mkBox("moof", mkBox("mfhd", []byte{0, 0, 0, 0}, u32(seq)),
+		traf(1, videoTime, 120, 1500), traf(2, audioTime, 94, 1024))
 	return append(moof, mkBox("mdat", []byte("frame-data"))...)
 }
 
@@ -101,9 +124,11 @@ func (r *testRing) header() {
 	}
 }
 
-func (r *testRing) session(id int64) {
+func (r *testRing) session(id int64) { r.sessionInit(id, testInit()) }
+
+func (r *testRing) sessionInit(id int64, init []byte) {
 	path := filepath.Join(RingDir(r.dir), "sessions", strconv.FormatInt(id, 10)+".init")
-	if err := os.WriteFile(path, testInit(), 0o644); err != nil {
+	if err := os.WriteFile(path, init, 0o644); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -175,76 +200,6 @@ func TestRingWrapKeepsNewest(t *testing.T) {
 	}
 }
 
-func TestExportRebasesAndSplitsSessions(t *testing.T) {
-	r := newTestRing(t, 1<<20)
-	r.session(1)
-	r.session(2)
-	for i := 0; i < 4; i++ {
-		r.append(1, 10_000+int64(i)*2000, 2000, testFragment(uint32(i+1), uint64(i)*180000, uint64(i)*96000))
-	}
-	for i := 0; i < 3; i++ {
-		r.append(2, 100_000+int64(i)*2000, 2000, testFragment(uint32(i+1), uint64(i)*180000, uint64(i)*96000))
-	}
-
-	// from the middle of session 1 to the middle of session 2
-	res, err := Export(context.Background(), r.dir, 13_000, 102_500, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.Files) != 2 {
-		t.Fatalf("files = %v", res.Files)
-	}
-
-	data, err := os.ReadFile(res.Files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	init := testInit()
-	if dur, _ := ProbeDurationMs(res.Files[0]); dur != 3*2000 {
-		t.Fatalf("duration = %d, want 6000", dur)
-	}
-	frags := data[len(init):]
-	var times []map[uint32]uint64
-	var seqs []uint32
-	for len(frags) > 0 {
-		moof := boxes(frags, 0, len(frags))
-		if len(moof) < 2 {
-			t.Fatal("bad fragment layout")
-		}
-		end := moof[1].end
-		times = append(times, fragmentTimes(frags[:end]))
-		mfhd, _ := child(frags, moof[0], "mfhd")
-		seqs = append(seqs, binary.BigEndian.Uint32(frags[mfhd.payload+4:]))
-		frags = frags[end:]
-	}
-	// session 1 fragments i = 1..3 (12000..18000 overlaps 13000+), rebased to start at 0
-	if len(times) != 3 || times[0][1] != 0 || times[0][2] != 0 || times[1][1] != 180000 || times[2][2] != 2*96000 {
-		t.Fatalf("times = %v", times)
-	}
-	if seqs[0] != 1 || seqs[2] != 3 {
-		t.Fatalf("seqs = %v", seqs)
-	}
-}
-
-func TestExportSkipsOverwrittenFragment(t *testing.T) {
-	r := newTestRing(t, 1<<20)
-	r.session(1)
-	for i := 0; i < 3; i++ {
-		r.append(1, int64(i)*2000+1, 2000, testFragment(uint32(i+1), uint64(i)*180000, 0))
-	}
-	// corrupt the payload of the first record (as if the game overwrote it mid-export)
-	if _, err := r.f.WriteAt([]byte("XXXX"), int64(ringHeaderSize+recordHeaderSize+20)); err != nil {
-		t.Fatal(err)
-	}
-	res, err := Export(context.Background(), r.dir, 0, 10_000, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Skipped != 1 || len(res.Files) != 1 {
-		t.Fatalf("res = %+v", res)
-	}
-}
-
 func TestCapacityMatchesMod(t *testing.T) {
 	// 12000 kbps + audio, 120 min: (12192 * 1000 / 8) * 7200 * 1.2, 64 KB aligned
 	got := CapacityFor(12000, true, 120)
@@ -296,22 +251,8 @@ func TestTrackTimescales(t *testing.T) {
 	}
 }
 
-func TestPreviewVirtualFile(t *testing.T) {
-	r := newTestRing(t, 1<<20)
-	r.session(7)
-	for i := 0; i < 3; i++ {
-		r.append(7, 50_000+int64(i)*2000, 2000, testFragment(uint32(i+1), 900_000+uint64(i)*180000, 480_000+uint64(i)*96000))
-	}
-	p, err := OpenPreview(r.dir, 7)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.Close()
-	if p.StartMs != 50_000 || p.DurMs != 6000 {
-		t.Fatalf("start %d dur %d", p.StartMs, p.DurMs)
-	}
-
-	// read the whole virtual file in odd-sized chunks, as a player would
+// readClip reads a virtual file in odd-sized chunks, as a player would.
+func readClip(t *testing.T, p *Preview) []byte {
 	all := make([]byte, 0, p.Size())
 	buf := make([]byte, 37)
 	for off := int64(0); off < p.Size(); {
@@ -322,30 +263,167 @@ func TestPreviewVirtualFile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	top := boxes(all, 0, len(all))
+	return all
+}
+
+func topTypes(data []byte) string {
 	var types []string
-	for _, b := range top {
+	for _, b := range boxes(data, 0, len(data)) {
 		types = append(types, b.typ)
 	}
-	want := "ftyp moov sidx moof mdat moof mdat moof mdat"
-	if got := strings.Join(types, " "); got != want {
-		t.Fatalf("layout %q, want %q", got, want)
-	}
-	// sidx: 3 references whose sizes match each moof+mdat pair
-	sidx := top[2]
-	if binary.BigEndian.Uint16(all[sidx.payload+22:]) != 3 {
-		t.Fatal("reference_count")
-	}
-	for i := 0; i < 3; i++ {
-		ref := all[sidx.payload+24+12*i:]
-		size := int(binary.BigEndian.Uint32(ref) & 0x7FFFFFFF)
-		frag := top[3+2*i].end - top[3+2*i].start + top[4+2*i].end - top[4+2*i].start
-		if size != frag {
-			t.Fatalf("ref %d size %d, fragment %d", i, size, frag)
+	return strings.Join(types, " ")
+}
+
+// fragTimes lists each moof's per-track tfdt in file order.
+func fragTimes(data []byte) []map[uint32]uint64 {
+	var out []map[uint32]uint64
+	top := boxes(data, 0, len(data))
+	for i, b := range top {
+		if b.typ == "moof" && i+1 < len(top) {
+			out = append(out, fragmentTimes(data[b.start:top[i+1].end]))
 		}
 	}
-	// fragments are rebased: the first starts at 0 on both tracks
-	if ft := fragmentTimes(all[top[3].start:top[4].end]); ft[1] != 0 || ft[2] != 0 {
-		t.Fatalf("first fragment times %v", ft)
+	return out
+}
+
+// three game sessions with gaps in between: 1 and 2 share the init (one
+// continuous video), 3 was recorded at another resolution (its own group).
+func stitchedRing(t *testing.T) *testRing {
+	r := newTestRing(t, 1<<20)
+	r.session(1)
+	r.session(2)
+	r.sessionInit(3, testInitWidth(1920))
+	for i := 0; i < 3; i++ { // session 1: 6 s, media time starts at 10 s
+		r.append(1, 10_000+int64(i)*2000, 2000, testFragment(uint32(i+1), 900_000+uint64(i)*180000, 480_000+uint64(i)*96000))
+	}
+	for i := 0; i < 2; i++ { // session 2: 4 s, an hour later
+		r.append(2, 3_600_000+int64(i)*2000, 2000, testFragment(uint32(i+1), uint64(i)*180000, uint64(i)*96000))
+	}
+	r.append(3, 7_200_000, 2000, testFragment(1, 0, 0)) // session 3: 2 s
+	return r
+}
+
+func TestSnapshotStitchesSessions(t *testing.T) {
+	r := stitchedRing(t)
+	s, err := OpenSnapshot(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	// sessions are laid end to end; each one lasts until its latest track ends
+	// (the audio's 94 x 1024 samples = 2.00533 s in the last fragment)
+	if len(s.Sessions) != 3 || len(s.Groups) != 2 {
+		t.Fatalf("sessions %d groups %d", len(s.Sessions), len(s.Groups))
+	}
+	if s.Sessions[0].ContentStartMs != 0 || s.Sessions[0].DurationMs != 6005 {
+		t.Fatalf("session 1 = %+v", s.Sessions[0])
+	}
+	if s.Sessions[1].ContentStartMs != 6005 || s.Sessions[1].Group != 0 {
+		t.Fatalf("session 2 = %+v", s.Sessions[1])
+	}
+	if s.Sessions[2].Group != 1 || s.Groups[1].ContentStartMs != s.Sessions[2].ContentStartMs {
+		t.Fatalf("session 3 = %+v groups %+v", s.Sessions[2], s.Groups)
+	}
+	if s.TotalMs != s.Sessions[2].ContentStartMs+s.Sessions[2].DurationMs {
+		t.Fatalf("total %d", s.TotalMs)
+	}
+
+	// group 0 plays as one video: session 2 continues right after session 1
+	p, err := s.Preview(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := readClip(t, p)
+	if got := topTypes(all); got != "ftyp moov sidx moof mdat moof mdat moof mdat moof mdat moof mdat" {
+		t.Fatalf("layout %q", got)
+	}
+	times := fragTimes(all)
+	if times[0][1] != 0 || times[0][2] != 0 {
+		t.Fatalf("first fragment %v", times[0])
+	}
+	// session 2 starts at 6.00533 s on both tracks (no overlap with session 1's audio)
+	if v, a := times[3][1], times[3][2]; v != 540_480 || a != 288_256 {
+		t.Fatalf("session 2 starts at video %d audio %d", v, a)
+	}
+	if dur, _ := moovDurationFromBytes(all); dur != 10_005 {
+		t.Fatalf("mehd %d", dur)
+	}
+}
+
+func moovDurationFromBytes(data []byte) (int64, error) {
+	for _, b := range boxes(data, 0, len(data)) {
+		if b.typ == "moov" {
+			return moovDurationMs(data[b.start:b.end]), nil
+		}
+	}
+	return 0, nil
+}
+
+func TestExportClipTrimsAndIgnoresEmptyRange(t *testing.T) {
+	r := stitchedRing(t)
+	s, err := OpenSnapshot(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	out := filepath.Join(t.TempDir(), "exports")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// from the middle of session 1 to far past the end (the empty part is ignored)
+	res, err := s.ExportClip(context.Background(), out, 3000, s.TotalMs+3_600_000, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Files) != 2 {
+		t.Fatalf("files %v", res.Files)
+	}
+	data, _ := os.ReadFile(res.Files[0])
+	times := fragTimes(data)
+	// session 1 fragments 2-3 (2 s..6 s) + session 2 (2 fragments): rebased to start at 0
+	if len(times) != 4 || times[0][1] != 0 || times[0][2] != 0 || times[2][1] != 360_480 {
+		t.Fatalf("times %v", times)
+	}
+
+	// a range with nothing recorded is an error, not an empty file
+	if _, err := s.ExportClip(context.Background(), out, s.TotalMs+1000, s.TotalMs+5000, nil); err == nil {
+		t.Fatal("empty range exported")
+	}
+}
+
+func TestExportClipSkipsOverwrittenFragment(t *testing.T) {
+	r := newTestRing(t, 1<<20)
+	r.session(1)
+	for i := 0; i < 3; i++ {
+		r.append(1, int64(i)*2000+1, 2000, testFragment(uint32(i+1), uint64(i)*180000, uint64(i)*96000))
+	}
+	s, err := OpenSnapshot(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	// the game overwrites the second record after the snapshot was taken
+	second := int64(ringHeaderSize + 2*recordHeaderSize + len(testFragment(1, 0, 0)) + 20)
+	if _, err := r.f.WriteAt([]byte("XXXX"), second); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	res, err := s.ExportClip(context.Background(), out, 0, s.TotalMs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped != 1 || len(res.Files) != 1 {
+		t.Fatalf("res %+v", res)
+	}
+	data, _ := os.ReadFile(res.Files[0])
+	// sidx now lists the 2 fragments written, a free box keeps the layout valid
+	if got := topTypes(data); got != "ftyp moov sidx free moof mdat moof mdat" {
+		t.Fatalf("layout %q", got)
+	}
+	top := boxes(data, 0, len(data))
+	if binary.BigEndian.Uint16(data[top[2].payload+22:]) != 2 {
+		t.Fatal("sidx reference_count")
 	}
 }

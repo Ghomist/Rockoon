@@ -846,8 +846,7 @@
     "key": {
       "changeKeyTitle": "更改按键绑定",
       "changeKeyTip": "按下键盘或单击下方的虚拟键盘按键以更改按键绑定",
-      "unavailableKey": "该按键在 Ballance 中不可用",
-      "comboTip": "可先点选 Ctrl / Shift / Alt 作为修饰键，再点击主键；也可以直接在键盘上按下组合键（如 Ctrl + F9）"
+      "unavailableKey": "该按键在 Ballance 中不可用"
     },
     "transfer": {
       "size": "{downloaded} / {total}",
@@ -1406,34 +1405,21 @@
     "hours": "{n} 小时",
     "mode": {
       "title": "录制方式",
-      "description": "录制在游戏进程内进行，直接取游戏窗口的画面并用显卡硬件编码，对帧率几乎没有影响。窗口化、无边框和全屏均可录制（全屏依赖系统的「全屏优化」，若在游戏程序属性里关闭了该项则录不到画面）。",
-      "name0": "关闭",
-      "desc0": "不录制。",
-      "name1": "按键启停",
-      "desc1": "在游戏里按热键开始录制，再按一次停止，每段保存为一个 MP4 文件。",
+      "description": "开启后，游戏运行期间一直在游戏内录制，只保留最近一段时间，需要时在「回放剪辑」中预览并导出。录制使用显卡硬件编码，对帧率几乎没有影响；窗口化、无边框和全屏均可录制（全屏依赖系统的「全屏优化」）。",
       "name2": "自动回放",
-      "desc2": "游戏运行期间一直录制，只保留最近一段时间，需要时在这里导出。",
-      "status0": "未开启录制",
-      "status1": "按键启停",
-      "status2": "自动回放"
-    },
-    "manual": {
-      "key": "开始 / 停止热键",
-      "keyHint": "游戏里按下即可开始或停止录制；支持 Ctrl / Shift / Alt 组合键，按键须完全一致才会触发。",
-      "indicator": "显示 REC 标记",
-      "indicatorHint": "录制时在画面右上角显示 REC 与已录时长；该标记会出现在录像中。"
+      "desc2": "进入游戏主菜单后自动开始录制，退出游戏时停止。",
+      "status0": "自动回放未开启",
+      "status2": "自动回放已开启",
+      "enable": "开启自动回放"
     },
     "replay": {
-      "title": "回放缓冲",
       "length": "保留时长",
-      "lengthHint": "将预先占用 {size} 磁盘空间（剩余 {free}）",
       "lowSpace": "磁盘剩余空间不足以分配回放缓冲，请缩短保留时长、降低码率或更换保存位置。",
-      "explain": "首次开始录制时按保留时长和码率一次性分配缓冲文件，之后只在其中循环覆盖最早的内容，不会反复申请磁盘空间。缓冲内容在游戏重启后仍会保留；修改码率、音频或保留时长后会重新分配，原有内容将被清空。",
-      "summary": "已缓存 {duration}，占用 {used} / {size}",
-      "empty": "回放缓冲为空。开启自动回放后启动游戏即开始录制。",
+      "summary": "缓冲文件已使用 {used} / {size}",
+      "empty": "回放缓冲为空。开启自动回放后进入游戏即开始录制。",
       "lastMinutes": "最近 {n} 分钟",
       "export": "导出所选时段",
-      "exportHint": "在预览中定位后把当前画面设为起点或终点，或拖动下方选区两端（预览会跟着跳转）。按约 2 秒的片段导出，起止时间可能有 2 秒内的偏差；跨越多次游戏会话时，每次会话导出为一个文件。",
+      "exportHint": "各局游戏从左往右依次拼接显示，预览会连续播放。可在预览中定位后把当前画面设为起点或终点，或拖动下方滑块两端。按约 2 秒的片段导出，起止时间可能有 2 秒内的偏差；不同分辨率的录像会分开导出。",
       "exported": "已导出 {count} 个文件",
       "exportSkipped": "{count} 个片段在导出过程中已被覆盖，已跳过",
       "exportFailed": "导出失败：{reason}",
@@ -1446,7 +1432,12 @@
       "markEnd": "设为终点",
       "playSelection": "播放所选",
       "reloadPreview": "刷新预览（载入最新录制的内容）",
-      "playhead": "当前"
+      "playhead": "当前 {time}（{clock}）",
+      "sessionTip": "第 {n} 局 · {time} 开始 · 时长 {duration}",
+      "selected": "已选 {duration}",
+      "ignoredTail": "（超出录像末尾的部分会被忽略）",
+      "recordedOf": "已录 {recorded} / 共 {window}",
+      "lastSession": "上一局游戏"
     },
     "video": {
       "title": "画面",
@@ -1457,7 +1448,7 @@
       "customSize": "自定义分辨率",
       "fps": "帧率",
       "bitrate": "码率",
-      "bitrateHint": "1080p 60 FPS 建议 12 ~ 20 Mbps；码率越高画质越好，文件也越大。"
+      "bitrateSize": "按此码率，{minutes} 的回放缓冲约占 {size}。"
     },
     "audio": {
       "title": "声音",
@@ -1489,6 +1480,19 @@
       "reveal": "在文件夹中显示",
       "delete": "删除",
       "deleteMessage": "将「{name}」移到回收站？"
+    },
+    "nav": {
+      "replay": "自动回放",
+      "clips": "回放剪辑"
+    },
+    "storage": {
+      "title": "存储占用",
+      "estimate": "回放缓冲预计占用",
+      "current": "当前缓冲文件",
+      "none": "尚未分配",
+      "free": "磁盘剩余",
+      "formula": "占用 = 码率（{bitrate} Mbps，含音频）× 保留时长（{minutes}）× 1.2，与分辨率和帧率无关；缓冲文件在开始录制时一次性分配。",
+      "realloc": "当前缓冲文件与新设置不一致，下次开始录制时会按新大小重新分配，已缓存的内容将被清空。"
     }
   }
 }

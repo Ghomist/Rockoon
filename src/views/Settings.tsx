@@ -24,6 +24,8 @@ import { isMac } from "@/utils/platform";
 import WineSettings from "@/views/components/WineSettings";
 import FormSection from "@/views/components/FormSection";
 import PageHeader from "@/views/components/PageHeader";
+import SectionedPage, { PageSection } from "@/views/components/SectionedPage";
+import type { NavItem } from "@/views/components/SettingsNav";
 import AccentPicker from "@/views/components/AccentPicker";
 import NFormWrapper, {
   type Field,
@@ -296,15 +298,33 @@ export default function Settings() {
     }
   ];
 
+  const nav: NavItem[] = [
+    { id: "instance", label: t("settings.instance.title"), icon: FolderCog },
+    ...(isMac
+      ? [{ id: "wine", label: t("wine.title"), icon: GlassWater }]
+      : []),
+    { id: "basic", label: t("settings.basic"), icon: Palette },
+    { id: "ingame", label: t("settings.ingame"), icon: Gamepad2 },
+    { id: "network", label: t("settings.network.title"), icon: Wifi },
+    { id: "debug", label: t("settings.debug"), icon: Bug }
+  ];
+
   return (
-    <div className="flex min-h-full flex-col">
-      <PageHeader
-        icon={Settings2}
-        title={t("menu.settings")}
-        subtitle={appVersion ? `Rockoon v${appVersion}` : undefined}
-        className="sticky top-0 z-10"
-      />
-      <div className="stagger mx-auto flex w-full max-w-3xl flex-col gap-4 p-5 lg:p-6">
+    <SectionedPage
+      nav={nav}
+      maxWidth="max-w-3xl"
+      header={
+        <PageHeader
+          icon={Settings2}
+          title={t("menu.settings")}
+          subtitle={appVersion ? `Rockoon v${appVersion}` : undefined}
+        />
+      }
+    >
+      <PatchOptionsDialog {...gameOptions} />
+      <ProxyDialog open={proxyOpen} onOpenChange={setProxyOpen} />
+
+      <PageSection id="instance">
         <FormSection
           icon={FolderCog}
           title={t("settings.instance.title")}
@@ -312,33 +332,41 @@ export default function Settings() {
         >
           <NFormWrapper schema={instanceSchema} />
         </FormSection>
+      </PageSection>
 
-        <PatchOptionsDialog {...gameOptions} />
-        <ProxyDialog open={proxyOpen} onOpenChange={setProxyOpen} />
-
-        {/* macOS：游戏跑在 Wine 里，这里管理 Wine 运行时与前缀 */}
-        {isMac && (
+      {/* macOS：游戏跑在 Wine 里，这里管理 Wine 运行时与前缀 */}
+      {isMac && (
+        <PageSection id="wine">
           <FormSection icon={GlassWater} title={t("wine.title")}>
             <WineSettings />
           </FormSection>
-        )}
+        </PageSection>
+      )}
 
+      <PageSection id="basic">
         <FormSection icon={Palette} title={t("settings.basic")}>
           <NFormWrapper schema={basicSchema} />
         </FormSection>
+      </PageSection>
 
+      <PageSection id="ingame">
         <FormSection icon={Gamepad2} title={t("settings.ingame")}>
           <NFormWrapper schema={ingameSchema} />
         </FormSection>
+      </PageSection>
 
-        {/* 下载走哪条网络出口：代理在弹窗里改，按钮上直接写当前模式 */}
+      {/* 下载走哪条网络出口：代理在弹窗里改，按钮上直接写当前模式 */}
+      <PageSection id="network">
         <FormSection icon={Wifi} title={t("settings.network.title")}>
           <NFormWrapper schema={networkSchema} />
         </FormSection>
+      </PageSection>
+
+      <PageSection id="debug">
         <FormSection icon={Bug} title={t("settings.debug")}>
           <NFormWrapper schema={debugSchema} />
         </FormSection>
-      </div>
-    </div>
+      </PageSection>
+    </SectionedPage>
   );
 }

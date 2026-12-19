@@ -59,9 +59,6 @@ private:
 	rec::Mode RecordingMode();
 	HWND GameWindow();
 	void ApplyRecordingMode();
-	void DrawRecIndicator();
-	/** 热键的修饰键（Ctrl / Shift / Alt）是否正好是设置的那几个 */
-	bool RecModifiersMatch();
 	/** toGame = false：只写日志（卸载时游戏界面已经没了） */
 	void FlushRecorderMessages(bool toGame = true);
 
@@ -74,9 +71,6 @@ private:
 
 	struct RecProps {
 		IProperty* mode = nullptr;
-		IProperty* key = nullptr;
-		IProperty* modifiers = nullptr;
-		IProperty* indicator = nullptr;
 		IProperty* width = nullptr;
 		IProperty* height = nullptr;
 		IProperty* fps = nullptr;

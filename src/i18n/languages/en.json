@@ -685,8 +685,7 @@
     "key": {
       "changeKeyTip": "Press the keyboard or click a virtual keyboard key below to change key binding",
       "changeKeyTitle": "Change key binding",
-      "unavailableKey": "This key is not available in Ballance",
-      "comboTip": "Click Ctrl / Shift / Alt to toggle modifiers, then click the main key, or just press the combination on your keyboard (e.g. Ctrl + F9)"
+      "unavailableKey": "This key is not available in Ballance"
     },
     "transfer": {
       "size": "{downloaded} / {total}",
@@ -1406,34 +1405,21 @@
     "hours": "{n} h",
     "mode": {
       "title": "Recording mode",
-      "description": "Recording runs inside the game process, captures the game window and encodes on the GPU, so it barely affects the frame rate. Windowed, borderless and fullscreen all work (fullscreen relies on Windows' fullscreen optimizations; if they are turned off in the game executable's properties, no picture is captured).",
-      "name0": "Off",
-      "desc0": "Don't record.",
-      "name1": "Hotkey",
-      "desc1": "Press the hotkey in game to start recording and again to stop. Each take is saved as an MP4 file.",
+      "description": "While on, the game is recorded in game the whole time it runs and only the latest stretch is kept; preview and export it under Clips. Recording encodes on the GPU, so it barely affects the frame rate. Windowed, borderless and fullscreen all work (fullscreen relies on Windows' fullscreen optimizations).",
       "name2": "Replay buffer",
-      "desc2": "Records the whole time the game runs and keeps only the latest stretch. Export clips from here when needed.",
-      "status0": "Recording is off",
-      "status1": "Hotkey start / stop",
-      "status2": "Replay buffer"
-    },
-    "manual": {
-      "key": "Start / stop hotkey",
-      "keyHint": "Press it in game to start or stop recording. Ctrl / Shift / Alt combinations are supported and must match exactly.",
-      "indicator": "Show REC indicator",
-      "indicatorHint": "Shows REC and the elapsed time in the top-right corner while recording. The indicator appears in the video."
+      "desc2": "Starts recording when the game reaches the main menu and stops when the game exits.",
+      "status0": "Replay buffer is off",
+      "status2": "Replay buffer is on",
+      "enable": "Turn on the replay buffer"
     },
     "replay": {
-      "title": "Replay buffer",
       "length": "Keep the latest",
-      "lengthHint": "Allocates {size} of disk space up front ({free} free)",
       "lowSpace": "Not enough free disk space for the replay buffer. Shorten it, lower the bitrate or pick another folder.",
-      "explain": "The buffer file is allocated once, sized from the length and bitrate, the first time recording starts. After that the oldest footage is overwritten in place, so the disk isn't asked for space again and again. The buffer survives game restarts. Changing the bitrate, audio or length reallocates it and clears what was there.",
-      "summary": "{duration} buffered, using {used} of {size}",
+      "summary": "Buffer file: {used} of {size} used",
       "empty": "The replay buffer is empty. Turn on the replay buffer and start the game to begin recording.",
       "lastMinutes": "Last {n} min",
       "export": "Export selection",
-      "exportHint": "Find a spot in the preview and set it as the start or end, or drag the ends of the selection below (the preview follows). Clips are cut in roughly 2-second pieces, so start and end can be off by up to 2 seconds. A selection spanning several game sessions is exported as one file per session.",
+      "exportHint": "Sessions are shown back to back and the preview plays them continuously. Find a spot in the preview and set it as the start or end, or drag the ends of the slider. Clips are cut in roughly 2-second pieces, so start and end can be off by up to 2 seconds; footage at different resolutions is exported as separate files.",
       "exported": "Exported {count} file(s)",
       "exportSkipped": "{count} piece(s) were overwritten during the export and skipped",
       "exportFailed": "Export failed: {reason}",
@@ -1446,7 +1432,12 @@
       "markEnd": "Set end",
       "playSelection": "Play selection",
       "reloadPreview": "Refresh preview (load the latest footage)",
-      "playhead": "At"
+      "playhead": "At {time} ({clock})",
+      "sessionTip": "Session {n} · started {time} · {duration}",
+      "selected": "{duration} selected",
+      "ignoredTail": "(the part past the end of the footage is ignored)",
+      "recordedOf": "{recorded} recorded of {window}",
+      "lastSession": "Last session"
     },
     "video": {
       "title": "Video",
@@ -1457,7 +1448,7 @@
       "customSize": "Custom resolution",
       "fps": "Frame rate",
       "bitrate": "Bitrate",
-      "bitrateHint": "12 to 20 Mbps is recommended for 1080p at 60 FPS. Higher bitrates look better and make bigger files."
+      "bitrateSize": "At this bitrate, a {minutes} replay buffer takes about {size}."
     },
     "audio": {
       "title": "Audio",
@@ -1489,6 +1480,19 @@
       "reveal": "Show in folder",
       "delete": "Delete",
       "deleteMessage": "Move \"{name}\" to the Recycle Bin?"
+    },
+    "nav": {
+      "replay": "Replay buffer",
+      "clips": "Clips"
+    },
+    "storage": {
+      "title": "Storage",
+      "estimate": "Replay buffer will use",
+      "current": "Current buffer file",
+      "none": "Not allocated",
+      "free": "Free disk space",
+      "formula": "Size = bitrate ({bitrate} Mbps plus audio) × length ({minutes}) × 1.2, independent of resolution and frame rate. The buffer file is allocated in one go when recording starts.",
+      "realloc": "The current buffer file doesn't match the new settings; it will be reallocated at the next recording and its footage cleared."
     }
   }
 }

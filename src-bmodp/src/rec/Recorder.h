@@ -17,7 +17,7 @@
 
 namespace rec {
 
-enum class Mode { Off = 0, Manual = 1, Replay = 2 };
+enum class Mode { Off = 0, Replay = 2 };
 
 struct RecorderSettings {
 	VideoSettings video;

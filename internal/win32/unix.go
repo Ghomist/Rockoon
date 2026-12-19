@@ -94,3 +94,6 @@ func OpenExternal(target string) error {
 	}
 	return exec.Command("xdg-open", target).Start()
 }
+
+// WorkArea is unknown on macOS here; the window keeps its default size.
+func WorkArea() (int, int) { return 0, 0 }
