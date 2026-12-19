@@ -83,6 +83,12 @@ export const getExternalLinks = (): ExternalLinkItem[] => [
     icon: "message-square"
   },
   {
+    label: t("menu.feedback"),
+    description: t("home.feedbackDesc"),
+    url: "https://forum.ballance.top/d/172",
+    icon: "message-square-warning"
+  },
+  {
     label: t("menu.downloadSite"),
     description: t("home.downloadSiteDesc"),
     url: hubUrl("/"),

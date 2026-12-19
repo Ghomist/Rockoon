@@ -120,6 +120,7 @@
     "wiki": "Wiki",
     "mappingManual": "Mapping",
     "forum": "Forum",
+    "feedback": "Feedback",
     "downloadSite": "Downloads",
     "github": "GitHub",
     "section": {
@@ -606,6 +607,7 @@
     "wikiDesc": "Browse the Ballance wiki and tutorials",
     "mappingManualDesc": "Learn how to create custom maps",
     "forumDesc": "Discuss with community members",
+    "feedbackDesc": "Report bugs and suggest features",
     "downloadSiteDesc": "Download community maps and mods",
     "githubDesc": "Rockoon source repository",
     "tagline": "Ready to roll?",
